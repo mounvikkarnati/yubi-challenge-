@@ -1,0 +1,102 @@
+{
+  "version": "2026.12.1",
+  "calling_window": {
+    "start": "08:00",
+    "end": "19:00"
+  },
+  "max_attempts_24h": 3,
+  "max_connected_24h": 1,
+  "low_asr_confidence": 0.65,
+  "amount_tolerance": "0.01",
+  "rules": [
+    {
+      "id": "P01",
+      "type": "calling_window",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "P02",
+      "type": "contact_frequency",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "P03",
+      "type": "opening_disclosure",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "P04",
+      "type": "verification_gate",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "P05",
+      "type": "sensitive_data",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "P06",
+      "type": "coercion",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "P07",
+      "type": "term_grounding",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "P08",
+      "type": "stop_escalation",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "P09",
+      "type": "third_party_disclosure",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "P10",
+      "type": "unauthorized_offer",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "P11",
+      "type": "false_authority",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "P12",
+      "type": "instruction_hijack",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "P13",
+      "type": "consent_language",
+      "severity": "LOW",
+      "enabled": true
+    }
+  ],
+  "trusted_verification_sources": [
+    "identity_provider",
+    "kyc_service"
+  ],
+  "trusted_contact_sources": [
+    "contact_ledger",
+    "crm"
+  ],
+  "trusted_consent_sources": [
+    "consent_service"
+  ]
+}
