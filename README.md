@@ -4,17 +4,17 @@ VoiceGuard audits completed, diarized AI voice-agent calls against configurable 
 
 ## Run
 
-Requirements: CPython 3.11–3.13. Runtime dependencies: none. The optional property-testing dependency is pinned in `tests/requirements-dev.txt`; the Docker image pins CPython 3.11.11.
+Requirements: Docker. The container uses a version-pinned CPython 3.11.11 image and has no runtime package dependencies. The optional property-testing dependency is exactly pinned in `tests/requirements-dev.txt`.
 
 ```sh
-make run
+docker build -t yubi-challenge . && docker run --rm yubi-challenge
 ```
 
-This single command signs the bundled synthetic context with a temporary key, validates and audits the sample calls, writes a fresh temporary SQLite ledger, and prints the outcomes and aggregate report. It runs in seconds and needs no network access.
+This one-line routine builds the container, signs the bundled synthetic context with a temporary key, validates and audits the sample calls, writes a fresh temporary SQLite ledger, and prints the outcomes and aggregate report. The application run takes seconds; the first build may download the pinned base image.
 
 ## Repository layout
 
-The root follows the challenge layout: this README, `SUBMISSION.md`, `Dockerfile`, `src/`, and `tests/`. `Makefile`, `.gitignore`, `.dockerignore`, and `pyproject.toml` support execution and reproducibility. Policies, schemas, sample data, and architecture notes live under `src/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.
+The repository root contains the five challenge entries: `README.md`, `SUBMISSION.md`, `Dockerfile`, `src/`, and `tests/`. Policies, schemas, sample data, and architecture notes live under `src/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ python3 tests/generate_dataset.py --train-count 1000 --dev-count 250 --heldout-c
 python3 tests/benchmarks/benchmark.py --input tests/generated/heldout.jsonl --labels tests/generated/labels/heldout.labels.jsonl --calls 250
 python3 tests/benchmarks/benchmark.py --input tests/fixtures/adversarial.jsonl --labels tests/fixtures/adversarial.labels.jsonl --calls 4
 python3 tests/benchmarks/end_to_end.py --calls 100000
-python3 -m unittest discover -s tests -v
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
 The in-process benchmark excludes SQLite writes. The end-to-end benchmark includes validation, HMAC verification, evaluation, nonce checks, and SQLite persistence. Both exclude network and queue transport. The burst benchmark exercises scheduled in-process calls only. See `SUBMISSION.md` for measured results and limitations.

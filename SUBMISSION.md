@@ -16,7 +16,7 @@ The CLI validates call events, verifies signed upstream context, applies a pinne
 
 3. User Interface Design wherever applicable
 
-A CLI processes JSONL. `make run` signs synthetic context with an ephemeral key, uses fresh temporary SQLite storage, and prints outcomes and aggregates.
+A CLI processes JSONL. `docker build -t yubi-challenge . && docker run --rm yubi-challenge` builds the pinned container, signs synthetic context with an ephemeral key, uses fresh temporary SQLite storage, and prints outcomes and aggregates.
 
 4. System Architecture & Technical Approach
 

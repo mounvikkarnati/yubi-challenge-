@@ -10,6 +10,8 @@ class SubmissionFormatTests(unittest.TestCase):
         required = {"README.md", "SUBMISSION.md", "Dockerfile", "src", "tests"}
         names = {path.name for path in ROOT.iterdir()}
         self.assertTrue(required.issubset(names))
+        visible_entries = {path.name for path in ROOT.iterdir() if not path.name.startswith(".")}
+        self.assertEqual(visible_entries, required)
         root_directories = {path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")}
         self.assertEqual(root_directories, {"src", "tests"})
         self.assertFalse((ROOT / "src" / "voiceguard").exists())
