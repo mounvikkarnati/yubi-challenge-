@@ -6,7 +6,7 @@
 
 **GitHub Repository Link:** https://github.com/mounvikkarnati/yubi-challenge-
 
-**Target Commit Hash:** [Fill after final commit]
+**Target Commit Hash:** 54b968cb4e2d0af753c04aebd8cfe27b8afe22f0
 
 1. Problem Definition
 
