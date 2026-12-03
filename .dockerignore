@@ -1,0 +1,12 @@
+.git
+__pycache__
+*.sqlite3
+.venv
+*.py[cod]
+tests
+benchmarks
+
+data/train.jsonl
+data/dev.jsonl
+data/heldout.jsonl
+data/labels

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.sqlite3
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Generated synthetic datasets and local database
+data/train.jsonl
+data/dev.jsonl
+data/heldout.jsonl
+data/labels/
