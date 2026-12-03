@@ -37,6 +37,16 @@ class StoreInvariantTests(unittest.TestCase):
         self.assertEqual(first["input_hash"], second["input_hash"])
         self.assertEqual(self.store.counts()["audits"], 1)
 
+    def test_batch_save_preserves_create_and_duplicate_semantics(self):
+        first = self.auditor.audit(safe_call())
+        second_raw = copy.deepcopy(safe_call())
+        second_raw["call_id"] = "clean-batch-2"
+        second_raw["event_id"] = "evt-clean-batch-2"
+        second = self.auditor.audit(second_raw)
+        results = self.store.save_many([first, second, first])
+        self.assertEqual([status for _, status in results], ["CREATED", "CREATED", "DUPLICATE"])
+        self.assertEqual(self.store.counts()["audits"], 2)
+
     def test_payload_conflict_cannot_overwrite_original(self):
         raw = safe_call()
         original = self.auditor.audit(raw)

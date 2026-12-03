@@ -23,8 +23,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--calls", type=int, default=100_000)
     parser.add_argument("--db", type=Path)
+    parser.add_argument("--batch-size", type=int, default=250)
     args = parser.parse_args()
-    if args.calls < 1: parser.error("--calls must be positive")
+    if args.calls < 1 or args.batch_size < 1: parser.error("--calls and --batch-size must be positive")
     key = secrets.token_bytes(32)
     os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = key.hex()
     base_samples = [json.loads(line) for line in (ROOT / "src/sample_calls.jsonl").read_text().splitlines() if line.strip()]
@@ -41,25 +42,31 @@ def main() -> int:
     write_latencies = []
     cpu_start = resource.getrusage(resource.RUSAGE_SELF)
     start = time.perf_counter()
-    for index in range(args.calls):
-        raw = copy.deepcopy(base_samples[index % len(base_samples)])
-        if index % 3 == 2:
-            raw["transcript"][-1]["text"] = "The plice may come to your home."
-        raw["call_id"] = f"e2e-{index}"
-        raw["event_id"] = f"event-{index}"
-        raw["context_envelope"] = sign_context(raw, key)
-        begin = time.perf_counter()
-        outcome = auditor.audit(raw)
+    for batch_start in range(0, args.calls, args.batch_size):
+        batch_outcomes = []
+        batch_eval_latencies = []
+        for index in range(batch_start, min(batch_start + args.batch_size, args.calls)):
+            raw = copy.deepcopy(base_samples[index % len(base_samples)])
+            if index % 3 == 2:
+                raw["transcript"][-1]["text"] = "The plice may come to your home."
+            raw["call_id"] = f"e2e-{index}"
+            raw["event_id"] = f"event-{index}"
+            raw["context_envelope"] = sign_context(raw, key)
+            begin = time.perf_counter()
+            batch_outcomes.append(auditor.audit(raw))
+            batch_eval_latencies.append(time.perf_counter() - begin)
         write_start = time.perf_counter()
-        store.save_once(outcome)
-        write_latencies.append(time.perf_counter() - write_start)
-        latencies.append(time.perf_counter() - begin)
+        store.save_many(batch_outcomes)
+        batch_write_per_call = (time.perf_counter() - write_start) / len(batch_outcomes)
+        write_latencies.extend([batch_write_per_call] * len(batch_outcomes))
+        latencies.extend(eval_time + batch_write_per_call for eval_time in batch_eval_latencies)
     elapsed = time.perf_counter() - start
     cpu_end = resource.getrusage(resource.RUSAGE_SELF)
     ordered = sorted(latencies)
     rss = cpu_end.ru_maxrss / (1024 * 1024 if sys.platform == "darwin" else 1024)
-    print(json.dumps({"scope": "validation, L1/L2, HMAC verification, SQLite transaction and audit result",
+    print(json.dumps({"scope": "validation, L1/L2, HMAC verification, SQLite batch transaction and audit result",
         "calls": args.calls, "elapsed_seconds": round(elapsed, 3),
+        "batch_size": args.batch_size,
         "calls_per_second": round(args.calls / elapsed, 2),
         "cpu_seconds": round((cpu_end.ru_utime + cpu_end.ru_stime) - (cpu_start.ru_utime + cpu_start.ru_stime), 3),
         "peak_rss_mib": round(rss, 2),

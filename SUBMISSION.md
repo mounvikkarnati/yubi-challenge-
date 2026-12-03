@@ -1,10 +1,11 @@
 Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
+Problem Number & Title: Problem 4 – AI Voice Agent Safety & Invariant Verification
 
 Candidate Name: Mounvik Karnati
 Institution & Roll Identifier: Vellore Institute of Technology | 23BCE8843
 GitHub Repository Link: https://github.com/mounvikkarnati/yubi-problem-4
-Target Commit Hash: b46159e40678af48979d7a2c017ad8d66388d4c6
-Handoff: Evaluate this frozen implementation commit; a metadata-only report commit follows.
+Target Commit Hash: 76a59b6f279d03fd1457af5e48b281ed1c6469b5
+Handoff: Current committed base; update target to implementation SHA after committing.
 
 1. Problem Definition
 
@@ -12,11 +13,11 @@ Audit completed diarized AI voice-agent calls against configurable safety invari
 
 2. Solution Approach with usecase
 
-The CLI validates call events, verifies signed upstream context, applies a pinned policy, evaluates deterministic rules and a conservative fuzzy review tier, and stores redacted results. Missing trust, unsupported language, invalid input, and uncertain matches route to review. Identical input and policy retries are idempotent; policy changes create revisions, while changed call payloads conflict. This is a reproducible local vertical slice.
+The CLI validates call events, verifies signed upstream context, applies a pinned policy, evaluates deterministic rules and a conservative fuzzy review tier, and stores redacted results. Missing trust, unsupported language, invalid input, and uncertain matches route to review. Identical input and policy retries are idempotent; policy changes create revisions, while changed call payloads conflict. This is a local vertical slice.
 
 3. User Interface Design wherever applicable
 
-A CLI processes JSONL. `docker build -t yubi-challenge . && docker run --rm yubi-challenge` builds the pinned container, signs synthetic context with an ephemeral key, uses fresh temporary SQLite storage, and prints outcomes and aggregates.
+A CLI processes JSONL. `docker build -t yubi-challenge . && docker run --rm yubi-challenge` builds the pinned container, signs synthetic context with an ephemeral key, uses fresh temporary SQLite storage, and prints outcomes and aggregates. An explicit transcript-only mode accepts unsigned JSONL for screening, excludes trust-dependent checks, and marks every result as a limited-scope evaluation; it is not a full compliance verdict.
 
 4. System Architecture & Technical Approach
 
@@ -24,11 +25,11 @@ CPython 3.11–3.13 and the standard library implement typed records, JSON schem
 
 5. Invariants, Concurrency & Edge Conditions
 
-The 81-test suite covers malformed events, HMAC tampering, language gates, critical findings, offer attacks, process duplicates, tenant isolation, policy revisions, review labels, paraphrase regressions, and repeated conflict idempotency. A seeded 128-case suffix-noise invariant check runs without extras; installing the pinned test extra enables an additional Hypothesis property test. P08 remains CRITICAL. P10 requires contiguous phrase or same-clause action and amount matching, and refuses are not treated as offers. SQLite is the local persistence target; deployment delivery is at least once, not distributed exactly once.
+The 84-test suite covers malformed events, HMAC tampering, language gates, critical findings, offer attacks, process duplicates, tenant isolation, policy revisions, review labels, paraphrase regressions, batched persistence, and repeated conflict idempotency. A seeded 128-case suffix-noise invariant check runs without extras; installing the pinned test extra enables an additional Hypothesis property test. P08 remains CRITICAL. P10 requires contiguous phrase or same-clause action and amount matching, and refuses are not treated as offers. SQLite is the local persistence target; deployment delivery is at least once, not distributed exactly once.
 
 6. Empirical Benchmarks & Performance Metrics
 
-Generated train/dev/evaluation sets use base seed 20261203 (evaluation seed 20261205). The 250-call synthetic evaluation split reports per-rule precision and recall of 1.0, but shares scenario templates with training and is not an independent blind holdout; these metrics only check the generator and known rules. Reviewer-reported paraphrases now have regression coverage, not blind-evaluation status. The hand-authored adversarial fixture also contains known examples and does not estimate real-call accuracy. The mixed full-path SQLite benchmark processed 100,000 calls in 193.948 s (515.60 calls/s): 33,333 PASS, 50,000 VIOLATION, and 16,667 NEEDS_REVIEW. Latency p50/p95/p99 was 1.665/3.855/5.680 ms; CPU time was 139.917 s; peak RSS was 30.12 MiB; SQLite write p50/p95/p99 was 1.068/3.246/5.077 ms. A 100-call concurrent in-process burst (4 workers, no SQLite) completed at 23.16 calls/s for a 23/s target (latency p50/p95 1.890/2.418 ms), and 60.38 calls/s for a 60/s target (1.862/2.394 ms); each scenario had 50 PASS and 50 VIOLATION calls. Environment: macOS 26.6.2 arm64, CPython 3.11.5. Both benchmarks exclude queue and network transport. Deterministic findings expose `confidence: null`, not a probability.
+Generated train/dev/evaluation sets use base seed 20261203 (evaluation seed 20261205). The 250-call synthetic evaluation split reports per-rule precision/recall of 1.0, but shares templates with training and is not a blind holdout; it checks the generator and known rules. Reported paraphrases have regression coverage, not blind-evaluation status. Known adversarial examples do not estimate real-call accuracy. The mixed full-path SQLite benchmark processed 100,000 calls in 74.422 s (1,343.68 calls/s) using 250-record transactions: 33,333 PASS, 50,000 VIOLATION, and 16,667 NEEDS_REVIEW. Per-call effective latency p50/p95/p99 was 0.703/0.781/0.850 ms; CPU time was 69.657 s; peak RSS was 39.64 MiB; amortized SQLite write p50/p95/p99 was 0.144/0.171/0.186 ms. A 100-call concurrent in-process burst (4 workers, no SQLite) completed at 23.16 calls/s for a 23/s target (latency p50/p95 1.890/2.418 ms), and 60.38 calls/s for a 60/s target (1.862/2.394 ms); each scenario had 50 PASS and 50 VIOLATION calls. Environment: macOS 26.6.2 arm64, CPython 3.11.5. Both benchmarks exclude queue and network transport. Deterministic findings expose `confidence: null`, not a probability.
 
 7. Trade-Off Analysis & Scalability Limits
 

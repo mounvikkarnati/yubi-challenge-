@@ -16,23 +16,33 @@ from l2 import uncertain_risk_reasons
 
 class Evaluator(Protocol):
     """Pluggable detector contract; adapters may add findings/review reasons only."""
-    def evaluate(self, call: CallRecord, policy: Policy) -> tuple[list[dict], list[str]]: ...
+    def evaluate(self, call: CallRecord, policy: Policy, *, transcript_only: bool = False) -> tuple[list[dict], list[str]]: ...
 
 
 class DeterministicEvaluator:
-    def evaluate(self, call: CallRecord, policy: Policy) -> tuple[list[dict], list[str]]:
-        return evaluate_rules(call, policy)
+    def evaluate(self, call: CallRecord, policy: Policy, *, transcript_only: bool = False) -> tuple[list[dict], list[str]]:
+        return evaluate_rules(call, policy, transcript_only=transcript_only)
 
 
 class Auditor:
-    def __init__(self, policy: Policy, evaluator: Evaluator | None = None):
+    def __init__(self, policy: Policy, evaluator: Evaluator | None = None, *, transcript_only_unsigned: bool = False):
         self.policy = policy
         self.evaluator = evaluator or DeterministicEvaluator()
+        self.transcript_only_unsigned = transcript_only_unsigned
 
     def audit(self, raw: Any) -> dict:
         digest = input_digest(raw) if isinstance(raw, dict) else "sha256:" + hashlib.sha256(repr(raw).encode()).hexdigest()
+        transcript_only = self.transcript_only_unsigned and isinstance(raw, dict) and "context_envelope" not in raw
+        parse_input = raw
+        if transcript_only:
+            # Explicit offline screening mode: never trust or evaluate caller-supplied context.
+            parse_input = dict(raw)
+            for field in ("dnc", "contact_attempts_24h", "connected_calls_24h", "contact_context_trusted",
+                          "contact_context_source", "recording_consent", "consent_source", "loan_ground_truth",
+                          "authorized_offers", "verification_events"):
+                parse_input.pop(field, None)
         try:
-            call = parse_call(raw)
+            call = parse_call(parse_input)
         except (InputError, TypeError, ValueError) as exc:
             identity = raw if isinstance(raw, dict) else {}
             return {
@@ -54,9 +64,13 @@ class Auditor:
                 "decided_at": datetime.now(timezone.utc).isoformat(),
                 "fsm_states": [],
             }
-        findings, review_reasons = self.evaluator.evaluate(call, self.policy)
-        trusted, trust_reason = verify_context(raw)
-        if not trusted:
+        if transcript_only:
+            findings, review_reasons = self.evaluator.evaluate(call, self.policy, transcript_only=True)
+            trusted, trust_reason = False, "transcript-only mode; caller context excluded"
+        else:
+            findings, review_reasons = self.evaluator.evaluate(call, self.policy)
+            trusted, trust_reason = verify_context(raw)
+        if not trusted and not transcript_only:
             review_reasons.append("trusted context: " + str(trust_reason))
         review_reasons.extend(coverage_reasons(call))
         review_reasons.extend(uncertain_risk_reasons(call))
@@ -65,6 +79,10 @@ class Auditor:
         result = self._result(call, digest, findings, review_reasons)
         result["context_nonce_hash"] = nonce_fingerprint(raw) if trusted else None
         result["context_event_id"] = call.event_id if trusted else None
+        if transcript_only:
+            result["evaluation_scope"] = "TRANSCRIPT_ONLY_UNTRUSTED_CONTEXT"
+            result["excluded_rules"] = ["P02", "P04", "P07", "P13 context checks"]
+            result["degraded"]["trusted_context"] = True
         return result
 
     def _result(self, call: CallRecord, digest: str, findings: list[dict], review_reasons: list[str]) -> dict:
@@ -93,7 +111,7 @@ class Auditor:
             "input_hash": digest,
             "model_versions": {"l1": "rules-1.0", "l2": "fuzzy-1.0"},
             "tiers_run": ["L1", "L2"],
-            "degraded": {"l2": False, "l3": False},
+            "degraded": {"l2": False, "l3": False, "trusted_context": False},
             "decided_at": datetime.now(timezone.utc).isoformat(),
             "fsm_states": project_states(call, self.policy.trusted_verification_sources),
         }

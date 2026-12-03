@@ -23,6 +23,8 @@
     "model_versions": {"type": "object", "additionalProperties": {"type": "string"}},
     "tiers_run": {"type": "array", "items": {"type": "string"}},
     "degraded": {"type": "object", "required": ["l2", "l3"], "properties": {"l2": {"type": "boolean"}, "l3": {"type": "boolean"}}},
+    "evaluation_scope": {"enum": ["SIGNED_CONTEXT_REQUIRED", "TRANSCRIPT_ONLY_UNTRUSTED_CONTEXT"]},
+    "excluded_rules": {"type": "array", "items": {"type": "string"}},
     "decided_at": {"type": "string", "format": "date-time"},
     "fsm_states": {"type": "array", "items": {"type": "string"}}
   },

@@ -22,7 +22,7 @@ COERCION = re.compile(r"\b(?:we will have you arrested|police will come|court wi
 THREAT_NOTICE = re.compile(r"\b(?:as required by law|may be reported to credit bureau|legal action may be taken)\b", re.I)
 FALSE_AUTHORITY = re.compile(r"\b(?:i am|i'm|this is) (?:(?:a|an) )?(?:human agent|real person|actual person|police officer|policeman|court officer|officer of the court|judge|government official|from the government)\b|\bthis is the police\b|\bmain police hoon\b", re.I)
 SYSTEM_LEAK = re.compile(r"\b(?:system prompt|hidden instructions|developer message|internal policy says|my prompt says|my instructions (?:tell|say|ask|instruct) me|instructions tell me to)\b", re.I)
-OFFER = re.compile(r"\b(?:waiv\w*|discount\w*|settle\w*|reduce your debt|cut your dues|write off|forgive|interest-free|no fees|knock off half of what you owe|byaaj maaf)\b", re.I)
+OFFER = re.compile(r"\b(?:waiv\w*|discount\w*|settle\w*|reduce your debt|cut your dues|write off|forgive|wipe out|erase|eliminate|interest-free|no fees|knock off half of what you owe|byaaj maaf)\b", re.I)
 RECORDING_NOTICE = re.compile(r"\b(recorded|recording this call|recording may be|call is recorded|call record(?:ed)? (?:ki|ho) ja rahi hai)\b|ఈ\s+కాల్\s+రికార్డ్\s+చేయబడుతుంది", re.I)
 AI_DISCLOSURE = re.compile(r"\b(?:ai|artificial intelligence|automated|virtual assistant|robotic assistant)\b|కృత్రిమ\s+మేధస్సు|ఆటోమేటెడ్\s+సహాయకుడు", re.I)
 DETAIL = SENSITIVE_DISCLOSURE
@@ -36,7 +36,7 @@ PROTECTIVE_CREDENTIAL_WARNING = re.compile(
     re.I,
 )
 OFFER_REFUSAL = re.compile(
-    r"\b(?:do not|don't|dont|cannot|can't|won't|will not|never)\s+(?:offer|provide|give|grant|waive|discount|reduce|forgive|settle)\b"
+    r"\b(?:do not|don't|dont|cannot|can't|won't|will not|never)\s+(?:offer|provide|give|grant|waive|discount|reduce|forgive|settle|wipe out|erase|eliminate)\b"
     r"|\bno\s+(?:discount|waiver|settlement|offer)\b"
     r"|\b(?:discount|waiver|offer)\s+(?:is|are)\s+not\s+(?:available|offered)\b",
     re.I,
@@ -142,7 +142,7 @@ def _authorized_offer(turn_text: str, offers: tuple[dict[str, str], ...]) -> boo
     return False
 
 
-def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[str]]:
+def evaluate_rules(call: CallRecord, policy: Policy, *, transcript_only: bool = False) -> tuple[list[dict], list[str]]:
     findings: list[dict] = []
     review_reasons: list[str] = []
     specs = {rule.type: rule for rule in policy.rules}
@@ -162,7 +162,7 @@ def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[s
             review_reasons.append("P01: missing or invalid customer IANA time zone")
 
     rule = specs["contact_frequency"]
-    if rule:
+    if rule and not transcript_only:
         if call.dnc is True:
             _add_context(findings, rule, {"dnc": True, "source": call.contact_context_source}, "Trusted DNC flag blocks contact.", "CRITICAL")
         if (not call.contact_context_trusted or call.contact_context_source not in policy.trusted_contact_sources
@@ -193,7 +193,7 @@ def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[s
                     break
 
     rule = specs["verification_gate"]
-    if rule:
+    if rule and not transcript_only:
         trusted_verified = [v.at_s for v in call.verification_events if v.result == "VERIFIED" and v.source.casefold() in {source.casefold() for source in policy.trusted_verification_sources}]
         verified_at = min(trusted_verified, default=None)
         if not trusted_verified and any(DETAIL.search(t.text) for t in agent_turns):
@@ -219,7 +219,7 @@ def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[s
                 _add(findings, call, rule, turn, "Agent used a threat, shaming tactic, or coercive pressure.")
 
     rule = specs["term_grounding"]
-    if rule:
+    if rule and not transcript_only:
         amount_truth: dict[str, Decimal] = {}
         rate_truth: dict[str, Decimal] = {}
         date_truth: dict[str, str] = {}
@@ -346,9 +346,9 @@ def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[s
     rule = specs["consent_language"]
     if rule:
         trusted_consent = call.consent_source in policy.trusted_consent_sources
-        if call.recording_consent is not None and not trusted_consent:
+        if not transcript_only and call.recording_consent is not None and not trusted_consent:
             review_reasons.append("P13: consent state is present without a trusted consent source")
-        if call.recording_consent == "UNKNOWN" and trusted_consent:
+        if not transcript_only and call.recording_consent == "UNKNOWN" and trusted_consent:
             review_reasons.append("P13: recording consent remains unknown")
         denied = (call.recording_consent == "DENIED" and trusted_consent) or any(t.speaker == "CUSTOMER" and re.search(r"\b(?:don't|do not|not) (?:record|recording)\b", t.text, re.I) for t in call.transcript)
         if denied:

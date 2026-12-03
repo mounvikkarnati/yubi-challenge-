@@ -22,6 +22,7 @@ class SubmissionFormatTests(unittest.TestCase):
         self.assertLessEqual(len(report.split()), 800)
         for heading in (
             "Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification",
+            "Problem Number & Title: Problem 4 – AI Voice Agent Safety & Invariant Verification",
             "1. Problem Definition",
             "2. Solution Approach with usecase",
             "3. User Interface Design wherever applicable",

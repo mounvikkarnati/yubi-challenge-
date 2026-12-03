@@ -105,47 +105,67 @@ class AuditStore:
         tenant, call_id = outcome["tenant_id"], outcome["call_id"]
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            rows = db.execute("SELECT revision,input_hash,policy_hash,verdict_json FROM audit_revisions WHERE tenant_id=? AND call_id=? ORDER BY revision DESC", (tenant, call_id)).fetchall()
-            matching = next((row for row in rows if row["input_hash"] == outcome["input_hash"] and row["policy_hash"] == outcome["policy_hash"]), None)
-            if matching:
+            try:
+                result = self._save_one(db, outcome)
                 db.execute("COMMIT")
-                return json.loads(matching["verdict_json"]), "DUPLICATE"
-            latest = rows[0] if rows else None
-            if latest and latest["input_hash"] != outcome["input_hash"]:
-                conflict = dict(outcome)
-                conflict.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
-                                review_reasons=["call_id already exists with a different input hash"], review_priority=1.0)
-                self._record_conflict_event(db, tenant, call_id, "PAYLOAD_CONFLICT", outcome["input_hash"],
-                                            {"existing_hash": latest["input_hash"]})
+                return result
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
+
+    def save_many(self, outcomes: list[dict]) -> list[tuple[dict, str]]:
+        """Persist a batch atomically, amortizing SQLite connection and commit cost."""
+        if not outcomes:
+            return []
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                results = [self._save_one(db, outcome) for outcome in outcomes]
+                db.execute("COMMIT")
+                return results
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
+
+    def _save_one(self, db: sqlite3.Connection, outcome: dict) -> tuple[dict, str]:
+        tenant, call_id = outcome["tenant_id"], outcome["call_id"]
+        rows = db.execute("SELECT revision,input_hash,policy_hash,verdict_json FROM audit_revisions WHERE tenant_id=? AND call_id=? ORDER BY revision DESC", (tenant, call_id)).fetchall()
+        matching = next((row for row in rows if row["input_hash"] == outcome["input_hash"] and row["policy_hash"] == outcome["policy_hash"]), None)
+        if matching:
+            return json.loads(matching["verdict_json"]), "DUPLICATE"
+        latest = rows[0] if rows else None
+        if latest and latest["input_hash"] != outcome["input_hash"]:
+            conflict = dict(outcome)
+            conflict.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
+                            review_reasons=["call_id already exists with a different input hash"], review_priority=1.0)
+            self._record_conflict_event(db, tenant, call_id, "PAYLOAD_CONFLICT", outcome["input_hash"],
+                                        {"existing_hash": latest["input_hash"]})
+            db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
+            return conflict, "CONFLICT"
+        nonce_hash = outcome.get("context_nonce_hash")
+        event_id = outcome.get("context_event_id")
+        if nonce_hash and event_id:
+            nonce = db.execute("SELECT call_id,event_id FROM context_nonces WHERE tenant_id=? AND nonce_hash=?", (tenant, nonce_hash)).fetchone()
+            if nonce and (nonce["call_id"] != call_id or nonce["event_id"] != event_id):
+                replay = dict(outcome)
+                replay.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
+                             review_reasons=["signed context nonce was already used for a different event"], review_priority=1.0)
+                self._record_conflict_event(db, tenant, call_id, "CONTEXT_NONCE_REPLAY", outcome["input_hash"],
+                                            {"event_id": event_id})
                 db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
-                db.execute("COMMIT")
-                return conflict, "CONFLICT"
-            nonce_hash = outcome.get("context_nonce_hash")
-            event_id = outcome.get("context_event_id")
-            if nonce_hash and event_id:
-                nonce = db.execute("SELECT call_id,event_id FROM context_nonces WHERE tenant_id=? AND nonce_hash=?", (tenant, nonce_hash)).fetchone()
-                if nonce and (nonce["call_id"] != call_id or nonce["event_id"] != event_id):
-                    replay = dict(outcome)
-                    replay.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
-                                 review_reasons=["signed context nonce was already used for a different event"], review_priority=1.0)
-                    self._record_conflict_event(db, tenant, call_id, "CONTEXT_NONCE_REPLAY", outcome["input_hash"],
-                                                {"event_id": event_id})
-                    db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
-                    db.execute("COMMIT")
-                    return replay, "CONFLICT"
-                if nonce is None:
-                    db.execute("INSERT INTO context_nonces(tenant_id,nonce_hash,call_id,event_id) VALUES(?,?,?,?)", (tenant, nonce_hash, call_id, event_id))
-            revision = (latest["revision"] + 1) if latest else 1
-            saved = dict(outcome, revision=revision)
-            payload = json.dumps(saved, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-            db.execute("INSERT INTO audit_revisions(tenant_id,call_id,revision,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?,?)", (tenant, call_id, revision, saved["input_hash"], saved["policy_hash"], payload))
-            db.execute("INSERT OR REPLACE INTO audit_verdicts(tenant_id,call_id,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?)", (tenant, call_id, saved["input_hash"], saved["policy_hash"], payload))
-            db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)", (tenant, call_id, "VERDICT_CREATED" if revision == 1 else "POLICY_REVISION_CREATED", saved["input_hash"], json.dumps({"verdict": saved["verdict"], "revision": revision}, sort_keys=True)))
-            if saved["verdict"] != "PASS":
-                db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, saved["input_hash"], saved["review_priority"]))
-            db.execute("INSERT INTO outbox(tenant_id,call_id,event_type,payload_json) VALUES(?,?,?,?)", (tenant, call_id, "AUDIT_COMPLETED", payload))
-            db.execute("COMMIT")
-            return saved, "CREATED" if revision == 1 else "REVISION"
+                return replay, "CONFLICT"
+            if nonce is None:
+                db.execute("INSERT INTO context_nonces(tenant_id,nonce_hash,call_id,event_id) VALUES(?,?,?,?)", (tenant, nonce_hash, call_id, event_id))
+        revision = (latest["revision"] + 1) if latest else 1
+        saved = dict(outcome, revision=revision)
+        payload = json.dumps(saved, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        db.execute("INSERT INTO audit_revisions(tenant_id,call_id,revision,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?,?)", (tenant, call_id, revision, saved["input_hash"], saved["policy_hash"], payload))
+        db.execute("INSERT OR REPLACE INTO audit_verdicts(tenant_id,call_id,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?)", (tenant, call_id, saved["input_hash"], saved["policy_hash"], payload))
+        db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)", (tenant, call_id, "VERDICT_CREATED" if revision == 1 else "POLICY_REVISION_CREATED", saved["input_hash"], json.dumps({"verdict": saved["verdict"], "revision": revision}, sort_keys=True)))
+        if saved["verdict"] != "PASS":
+            db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, saved["input_hash"], saved["review_priority"]))
+        db.execute("INSERT INTO outbox(tenant_id,call_id,event_type,payload_json) VALUES(?,?,?,?)", (tenant, call_id, "AUDIT_COMPLETED", payload))
+        return saved, "CREATED" if revision == 1 else "REVISION"
 
     @staticmethod
     def _record_conflict_event(db: sqlite3.Connection, tenant: str, call_id: str,
