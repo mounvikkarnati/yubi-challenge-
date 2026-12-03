@@ -2,8 +2,8 @@ Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
 
 Candidate Name: Mounvik Karnati
 Institution & Roll Identifier: Vellore Institute of Technology | 23BCE8843
-GitHub Repository Link: https://github.com/mounvikkarnati/yubi-problem-4
-Target Commit Hash: d9c88b6aa037f2b85b3394799aff794ba7e656af
+GitHub Repository Link: https://github.com/mounvikkarnati/yubi-challenge-
+Target Commit Hash: 5bea43b411a9ae736adb664a27c8c6f65baf3a6b
 Handoff: Evaluate this frozen implementation commit; a metadata-only report commit follows.
 
 1. Problem Definition
@@ -24,7 +24,7 @@ CPython 3.11–3.13 and the standard library implement typed records, JSON schem
 
 5. Invariants, Concurrency & Edge Conditions
 
-The 72-test suite covers malformed events, HMAC tampering, language gates, critical findings, offer attacks, process duplicates, tenant isolation, policy revisions, and review labels. P08 remains CRITICAL. P10 now requires contiguous phrase or same-clause action and amount matching, with negation checks. SQLite is the local persistence target; deployment delivery is at least once, not distributed exactly once.
+The 73-test suite covers malformed events, HMAC tampering, language gates, critical findings, offer attacks, process duplicates, tenant isolation, policy revisions, and review labels. P08 remains CRITICAL. P10 now requires contiguous phrase or same-clause action and amount matching, with negation checks. SQLite is the local persistence target; deployment delivery is at least once, not distributed exactly once.
 
 6. Empirical Benchmarks & Performance Metrics
 
@@ -32,8 +32,8 @@ Generated train/dev/held-out sets use base seed 20261203 (held-out seed 20261205
 
 7. Trade-Off Analysis & Scalability Limits
 
-Rules are auditable and dependency-free, but paraphrase recall remains limited. English, romanized Hindi, selected Devanagari phrases, and a small Telugu lexicon are covered; other text is routed to review. SQLite and a single process are a reproducible demo, not evidence of million-call daily capacity. Production needs authenticated adapters, key rotation and nonce controls, PostgreSQL authorization, a durable queue, retention controls, monitoring, and distributed recovery tests. See `docs/PRODUCTION_ARCHITECTURE.md` and `docs/THREAT_MODEL.md`.
+Rules are auditable and dependency-free, but paraphrase recall remains limited. English, romanized Hindi, selected Devanagari phrases, and a small Telugu lexicon are covered; other text is routed to review. SQLite and a single process are a reproducible demo, not evidence of million-call daily capacity. Production needs authenticated adapters, key rotation and nonce controls, PostgreSQL authorization, a durable queue, retention controls, monitoring, and distributed recovery tests. See `src/voiceguard/docs/PRODUCTION_ARCHITECTURE.md` and `src/voiceguard/docs/THREAT_MODEL.md`.
 
 8. AI Assistance Audit Log (Mandatory)
 
-OpenAI Codex (GPT-6) assisted with implementation, adversarial review, and documentation. The review identified a false authorization bug: the phrase “waive 50% fee” could be accepted when its words appeared separately and the actual 10% offer differed. Matching now requires the complete phrase in one clause or an authorized action and amount in that clause, and it rejects contradictory language. Regression tests cover the reported exploit. A second bug was missed coercion paraphrase detection: “officers will visit your home” passed before the P06 lexicon was widened; the rule now detects it, while typo “arestd” routes to L2 review. Hand-written adversarial examples test both changes. Python standard-library tools ran the suite and benchmarks. No other AI development utility was used.
+Claude and OpenAI Codex were used as AI assistance during code development and review. The review identified a false authorization bug: the phrase “waive 50% fee” could be accepted when its words appeared separately and the actual 10% offer differed. Matching now requires the complete phrase in one clause or an authorized action and amount in that clause, and it rejects contradictory language. Regression tests cover the reported exploit. A second bug was missed coercion paraphrase detection: “officers will visit your home” passed before the P06 lexicon was widened; the rule now detects it, while typo “arestd” routes to L2 review. Hand-written adversarial examples test both changes. Python standard-library tools ran the suite and benchmarks.
