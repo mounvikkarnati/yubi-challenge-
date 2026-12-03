@@ -1,11 +1,12 @@
-Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
-Problem Number & Title: Problem 4 – AI Voice Agent Safety & Invariant Verification
+**Submission Header:** Problem 4 – AI Voice Agent Safety & Invariant Verification
 
-Candidate Name: Mounvik Karnati
-Institution & Roll Identifier: Vellore Institute of Technology | 23BCE8843
-GitHub Repository Link: https://github.com/mounvikkarnati/yubi-problem-4
-Target Commit Hash: 76a59b6f279d03fd1457af5e48b281ed1c6469b5
-Handoff: Current committed base; update target to implementation SHA after committing.
+**Candidate Name:** Mounvik Karnati
+
+**Institution & Roll Identifier:** Vellore Institute of Technology | 23BCE8843
+
+**GitHub Repository Link:** https://github.com/mounvikkarnati/yubi-challenge-
+
+**Target Commit Hash:** [Fill after final commit]
 
 1. Problem Definition
 
@@ -17,7 +18,7 @@ The CLI validates call events, verifies signed upstream context, applies a pinne
 
 3. User Interface Design wherever applicable
 
-A CLI processes JSONL. `make run` builds and runs the pinned container when Docker is available, or uses the standard-library local demo otherwise; both paths sign synthetic context with an ephemeral key, use fresh temporary SQLite storage, and print outcomes and aggregates. An explicit transcript-only mode accepts unsigned JSONL for screening, excludes trust-dependent checks, and marks every result as a limited-scope evaluation; it is not a full compliance verdict.
+A CLI processes JSONL. `make run` builds the pinned container when Docker is available, or runs the local demo otherwise; each path signs synthetic context, uses temporary SQLite storage, and prints outcomes and aggregates. An explicit transcript-only mode accepts unsigned JSONL for screening, excludes trust-dependent checks, and marks every result as a limited-scope evaluation; it is not a full compliance verdict.
 
 4. System Architecture & Technical Approach
 

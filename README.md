@@ -4,7 +4,7 @@ VoiceGuard audits completed, diarized AI voice-agent calls against configurable 
 
 ## Run
 
-The container uses a digest-pinned CPython 3.11.11 image and has no runtime package dependencies. `make run` uses Docker when its daemon is available; otherwise it runs the same bundled sample through the local Python demo. The local path requires CPython 3.11–3.13. `pyproject.toml` records the supported Python range and pins the optional Hypothesis test dependency; `tests/requirements-dev.txt` mirrors that exact test pin.
+The container uses a digest-pinned CPython 3.11.11 image and has no runtime package dependencies. `make run` uses Docker when its daemon is available; otherwise it runs the bundled sample through the local Python demo. The local path requires CPython 3.11–3.13. Hypothesis is an optional test dependency pinned in `tests/requirements-dev.txt`.
 
 ```sh
 make run
@@ -14,19 +14,16 @@ This one-line routine signs the bundled synthetic context with a temporary key, 
 
 ## Repository layout
 
-The repository root follows this layout, with the supporting run, dependency, and ignore files alongside the required challenge entries:
+The repository root follows the supplied layout, with only the requested `Makefile` added for `make run`:
 
 ```text
 yubi-challenge-/
-├── README.md
-├── SUBMISSION.md
-├── Dockerfile
-├── Makefile
-├── pyproject.toml
-├── .gitignore
-├── .dockerignore
-├── src/
-└── tests/
+├── README.md       # architectural execution flow, and run commands
+├── SUBMISSION.md   # Problem definition, Approach, Technical engineering write-up (conforming to the required template)
+├── Dockerfile      # Production container definition or pinned lockfile (Cargo.lock / pyproject.toml)
+├── Makefile        # requested one-command run wrapper
+├── src/            # Modular, enterprise-grade codebase
+└── tests/          # Automated suite covering unit, edge-case, and invariant test conditions
 ```
 
 Policies, schemas, sample data, and architecture notes live under `src/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.

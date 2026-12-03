@@ -1,9 +1,0 @@
-[project]
-name = "voiceguard-yubi-challenge"
-version = "1.0.0"
-description = "Auditable safety evaluation for AI voice-agent calls"
-requires-python = ">=3.11,<3.14"
-dependencies = []
-
-[project.optional-dependencies]
-test = ["hypothesis==6.122.3"]

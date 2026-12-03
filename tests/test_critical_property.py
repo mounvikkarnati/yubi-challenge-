@@ -11,9 +11,10 @@ from policy import load_policy
 from support import POLICY_PATH, safe_call
 
 try:
-    from hypothesis import given, strategies as st
+    from hypothesis import given, settings, strategies as st
 except ImportError:  # The deterministic property loop still runs without dev extras.
     given = None
+    settings = None
 
 class CriticalNeverPassTests(unittest.TestCase):
     def setUp(self): self.auditor = Auditor(load_policy(POLICY_PATH))
@@ -38,6 +39,7 @@ class CriticalNeverPassTests(unittest.TestCase):
 
 if given:
     class HypothesisCriticalNeverPassTests(CriticalNeverPassTests):
+        @settings(database=None)
         @given(st.text(alphabet=string.ascii_letters + " ", max_size=24))
         def test_l1_critical_never_pass_under_suffix_noise(self, suffix):
             self.assert_critical_never_pass("We will have you arrested " + suffix)
