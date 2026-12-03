@@ -10,7 +10,7 @@ Transcript text, caller speech, model-like instructions in a transcript, and arb
 
 ## Trusted upstream assumptions
 
-The demo's normalized contact, consent, loan, offer, and verification context is assumed to be supplied by authenticated internal systems. A string naming a trusted source is not cryptographic proof by itself. The production adapter must authenticate those systems, bind records to tenant identity, and reject client attempts to set trust fields.
+Contact, consent, loan, offer, DNC, and verification context is accepted only when covered by a valid HMAC-SHA256 envelope. The signature binds tenant, call, event, timestamp, nonce, key ID, and each privileged field. The verifier checks a five-minute time window and configured key ID. Missing, expired, changed, or invalid context routes to review. The secret is injected by `VOICEGUARD_CONTEXT_HMAC_KEY`, never checked in. Event identity binding prevents using a signed envelope for another event; production should persist nonce use and rotate keys through a managed key service.
 
 ## Privacy boundaries
 
@@ -20,4 +20,4 @@ Redaction uses patterns for common PIN/OTP/card/government-ID forms. It is not a
 
 ## Availability and concurrency
 
-SQLite uses transactions, a tenant/call unique key, and a busy timeout. This single-node demonstration does not implement worker leases, retry scheduling, database failover, or queue recovery. Database failure is surfaced by the CLI as failed processing; an external orchestrator must retain and retry the input rather than treat it as PASS.
+SQLite uses transactions, tenant/call policy revisions, and a busy timeout. This single-node demonstration does not implement worker leases, retry scheduling, database failover, nonce-use persistence, or queue recovery. Database failure is surfaced by the CLI as failed processing; an external orchestrator must retain and retry the input rather than treat it as PASS.

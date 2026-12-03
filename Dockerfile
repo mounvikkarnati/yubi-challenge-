@@ -3,5 +3,6 @@ WORKDIR /app
 COPY src ./src
 COPY policies ./policies
 COPY data ./data
+COPY tools ./tools
 ENV PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1
-CMD ["python3", "-m", "voiceguard", "--input", "data/sample_calls.jsonl", "--db", "/tmp/voiceguard.sqlite3"]
+CMD ["python3", "tools/run_demo.py"]

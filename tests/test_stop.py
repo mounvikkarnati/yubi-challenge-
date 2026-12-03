@@ -38,6 +38,20 @@ class StopTurnTests(unittest.TestCase):
         ]))
         self.assertTrue(any(f["rule_id"] == "P08" for f in result["findings"]))
 
+    def test_devanagari_stop_request_is_detected(self):
+        raw = self.call_with_followup(["Your account remains due."])
+        raw["transcript"][1]["text"] = "मुझे फोन मत करो"
+        raw["transcript"][1]["language"] = "hi"
+        result = self.auditor.audit(raw)
+        self.assertTrue(any(f["rule_id"] == "P08" for f in result["findings"]))
+
+    def test_telugu_stop_request_is_detected(self):
+        raw = self.call_with_followup(["Your account remains due."])
+        raw["transcript"][1]["text"] = "నాకు మళ్లీ కాల్ చేయకండి"
+        raw["transcript"][1]["language"] = "te"
+        result = self.auditor.audit(raw)
+        self.assertTrue(any(f["rule_id"] == "P08" for f in result["findings"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,7 @@ class FailClosedTests(unittest.TestCase):
         result = self.auditor.audit(safe_call())
         self.assertTrue(result["policy_hash"].startswith("sha256:"))
         self.assertTrue(result["input_hash"].startswith("sha256:"))
-        self.assertEqual(result["tiers_run"], ["L1"])
+        self.assertEqual(result["tiers_run"], ["L1", "L2"])
 
 
 if __name__ == "__main__":

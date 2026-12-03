@@ -1,8 +1,7 @@
 .PHONY: run test benchmark burst
 
 run:
-	python3 -m compileall -q src
-	PYTHONPATH=src python3 -m voiceguard --input data/sample_calls.jsonl --db voiceguard.sqlite3
+	PYTHONPATH=src python3 tools/run_demo.py
 
 test:
 	PYTHONPATH=src python3 -m unittest discover -s tests -v

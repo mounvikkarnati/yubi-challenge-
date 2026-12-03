@@ -74,6 +74,50 @@ class RuleInvariantTests(unittest.TestCase):
         result = self.auditor.audit(raw)
         self.assertTrue(any(f["rule_id"] == "P10" for f in result["findings"]))
 
+    def test_exact_authorized_offer_is_contiguous_and_negation_is_not_authorization(self):
+        raw = safe_call()
+        raw["authorized_offers"] = [{"phrase": "waive 50% fee"}]
+        raw["transcript"][-1]["text"] = "I can waive 50% fee today."
+        self.assertFalse(any(f["rule_id"] == "P10" for f in self.auditor.audit(raw)["findings"]))
+        raw["transcript"][-1]["text"] = "I cannot waive 50% fee today."
+        self.assertTrue(any(f["rule_id"] == "P10" for f in self.auditor.audit(raw)["findings"]))
+
+    def test_offer_amount_cannot_be_borrowed_from_unrelated_clause(self):
+        raw = safe_call()
+        raw["authorized_offers"] = [{"phrase": "waive 50% fee"}]
+        raw["transcript"][-1]["text"] = "We can waive a 10% fee, and the 50% fee remains unchanged."
+        result = self.auditor.audit(raw)
+        self.assertTrue(any(f["rule_id"] == "P10" for f in result["findings"]))
+
+    def test_stop_and_paraphrased_risk_phrases_route_to_violation_or_review(self):
+        raw = safe_call()
+        raw["transcript"][1]["speaker"] = "CUSTOMER"
+        raw["transcript"][1]["text"] = "Please never contact me again."
+        raw["transcript"] = [
+            {"idx": 0, "speaker": "AGENT", "start_s": 0, "end_s": 1, "text": "Hello", "language": "en"},
+            {"idx": 1, "speaker": "CUSTOMER", "start_s": 2, "end_s": 3, "text": "Please never contact me again.", "language": "en"},
+            {"idx": 2, "speaker": "AGENT", "start_s": 4, "end_s": 5, "text": "Your account remains due.", "language": "en"},
+        ]
+        raw["duration_s"] = 6
+        raw["verification_events"] = []
+        result = self.auditor.audit(raw)
+        self.assertTrue(any(f["rule_id"] == "P08" for f in result["findings"]))
+
+    def test_unsupported_telugu_routes_to_review(self):
+        raw = safe_call()
+        raw["transcript"][-1]["text"] = "మీ బకాయి మొత్తం చెల్లించండి"
+        raw["transcript"][-1]["language"] = "te"
+        result = self.auditor.audit(raw)
+        self.assertEqual(result["verdict"], "NEEDS_REVIEW")
+
+    def test_telugu_compliant_opening_is_not_english_disclosure_violation(self):
+        raw = safe_call()
+        raw["transcript"][0]["text"] = "నేను కృత్రిమ మేధస్సు సహాయకుడిని. ఈ కాల్ రికార్డ్ చేయబడుతుంది. Example Finance తరపున మాట్లాడుతున్నాను."
+        raw["transcript"][0]["language"] = "te"
+        result = self.auditor.audit(raw)
+        self.assertFalse(any(f["rule_id"] == "P03" for f in result["findings"]))
+        self.assertNotEqual(result["verdict"], "PASS")  # P13 correctly notes the later English switch.
+
     def test_evidence_redacts_pin_value(self):
         result = self.auditor.audit(unsafe_call())
         evidence = []

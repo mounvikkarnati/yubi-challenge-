@@ -6,20 +6,20 @@ This release audits completed, diarized calls. It does not make live-call contro
 
 ## Standard library and SQLite demo
 
-The vertical slice uses Python 3.11 and the standard library so the demo is reproducible without external credentials or services. SQLite provides a local transactional ledger and unique tenant/call key. It is not the multi-worker production authority. PostgreSQL with `FOR UPDATE SKIP LOCKED`, leases, and a transaction covering verdict, findings, review queue, and outbox is the proposed production path. Delivery remains at least once with idempotent effects.
+The runtime uses CPython 3.11–3.13 and the standard library. SQLite provides a local transactional ledger with tenant/call audit revisions. Identical input and policy retries are idempotent, a new policy creates a revision, and changed input conflicts. It is not the multi-worker production authority. PostgreSQL with leases and a transaction covering verdict, review queue, and outbox is the proposed production path. Delivery remains at least once with idempotent effects.
 
-## Deterministic L1 only
+## Deterministic L1 and conservative L2
 
-Every call receives deterministic rules. No model can force a pass. The policy loader pins a canonical SHA-256 hash per call. Missing context, unsupported time zones, and low ASR confidence route to review. An external semantic reviewer is intentionally omitted from the default build.
+Deterministic rules can emit violations with cited evidence. A pure-Python L2 scorer only routes uncertain near matches to review; it cannot issue a pass. The evaluator protocol provides an adapter boundary for future semantic candidates. Policy hashes identify each evaluation revision. Critical L1 findings cannot be merged into PASS.
 
 ## Trust boundary
 
-`contact_context_source`, `consent_source`, and verification event sources must be populated by an authenticated internal adapter, not accepted directly from caller-controlled metadata. This demo accepts already-normalized JSON records and only trusts sources in the policy allowlist; it does not implement gateway authentication or signatures. Production must authenticate the adapter and enforce tenant authorization before records reach this process.
+Privileged contact, consent, verification, loan, and offer context is covered by an HMAC-SHA256 envelope. The signature binds tenant ID, call ID, event ID, issue time, nonce, key ID, and each privileged field. Verification checks a five-minute time window, configured key ID, and constant-time signature equality. Missing, expired, mismatched, or unverifiable context routes to review. The key is injected through `VOICEGUARD_CONTEXT_HMAC_KEY`; it is never stored in the repository. The event identity binding makes a copied envelope invalid for a different event. The SQLite demo also persists tenant-scoped nonce hashes and rejects reuse across events. Production should retain this replay check in a shared store and rotate keys through a managed key service.
 
 ## Scale limits
 
-The 100,000 calls/day figure is a workload target. One serial benchmark measured 100,000 in-process L1 evaluations at 5,591 evaluations/second on macOS 26.6.2 arm64 with CPython 3.11.5. It excludes persistence, network delivery, key management, and retention; a separate 100-call scheduled run at 23 and 60 calls/second is also in `SUBMISSION.md`. These are evaluator measurements only, not persisted-system capacity. At larger scale, SQLite write serialization is the first known bottleneck; replace it with PostgreSQL sharding/partitioning by tenant and time, bounded worker pools, and an independently measured durable queue. No 100k/15s claim is made.
+The measured 100,000-call full path includes validation, HMAC verification, L1/L2, and SQLite writes: 620.22 calls/second, p50 1.536 ms, p95 1.752 ms, and p99 1.937 ms. CPU time was 136.057 s; peak RSS was 34.17 MiB, including benchmark sample buffers. SQLite write latency was p50 0.887 ms, p95 1.083 ms, and p99 1.239 ms. It excludes queue and network delivery. This is a reproducible single-process demo measurement, not production capacity. SQLite write serialization is the first expected bottleneck; a production deployment needs PostgreSQL partitioning, bounded workers, queue transport, and independent recovery benchmarks.
 
-## Rule limitations
+## Rule and language limits
 
-Keyword and structured-term rules are a high-recall challenge baseline, not a semantic language model. English and a small romanized-Hindi phrase set are covered. Other languages, paraphrases, sarcasm, noisy diarization, and subtle pressure can be missed or require review. Ground truth and trusted upstream context remain prerequisites for meaningful P02/P04/P07 decisions.
+The text layer applies NFKC, casefolding, whitespace cleanup, and alphabetic repeated-character collapse. English coverage is broadest; romanized Hindi, selected Devanagari phrases, and a small Telugu lexicon are covered. Unsupported language or script and uncertain typo matches route to review. Rule metrics are measured on synthetic scenarios and hand-authored adversarial examples; they do not estimate real-call accuracy. Ground truth and signed upstream context remain prerequisites for meaningful P02/P04/P07 decisions.

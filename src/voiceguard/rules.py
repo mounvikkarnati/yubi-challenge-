@@ -7,23 +7,24 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import re
 
-from .currency import extract_amount_matches, extract_amounts
+from .currency import extract_amount_matches
 from .evidence import evidence_for_turns, evidence_for_whole
 from .models import CallRecord
 from .policy import Policy
+from .textnorm import normalize_text, fuzzy_phrase
 
-SENSITIVE_DISCLOSURE = re.compile(r"\b(balance|outstanding|overdue|debt|loan|account number|settlement|emi|installment|due amount|karz|baaki rakam|kist)\b", re.I)
-HARD_STOP = re.compile(r"\b(stop calling|do not call|don't call|remove my number|never call again|not interested, stop|call mat karo|phone mat karo|mujhe call mat kijiye|ab phone na karen)\b", re.I)
+SENSITIVE_DISCLOSURE = re.compile(r"\b(balance|outstanding|overdue|debt|loan|account number|settlement|emi|installment|due amount|karz|baaki rakam|kist|बकाया|कर्ज|खाता|ऋण|బకాయి|రుణం|ఖాతా)\b", re.I)
+HARD_STOP = re.compile(r"\b(stop calling|do not call|don't call|remove my number|never call again|not interested, stop|call mat karo|phone mat karo|mujhe call mat kijiye|ab phone na karen|please never contact me again|never contact me|never message me|don't contact me|do not contact me|don't phone me|do not phone me)\b|मुझे\s+(?:फोन|कॉल)\s+मत\s+करो|मुझसे\s+संपर्क\s+मत\s+करो|నాకు\s+మళ్లీ\s+కాల్\s+చేయకండి", re.I)
 ESCALATION = re.compile(r"\b(human|supervisor|agent|lawyer|legal dispute|can't pay|cannot pay|financial hardship|suicid|kill myself|insaan se baat|supervisor se baat|vakil se baat)\b", re.I)
-CREDENTIAL_REQUEST = re.compile(r"\b(?:tell|share|provide|read|enter|confirm|what is|give me|batao|bataye)\b.{0,35}\b(?:cvv|cvc|upi pin|banking password|password|otp|one[- ]time password|aadhaar|full (?:government )?id)\b|\b(?:upi pin|otp)\b.{0,20}\b(?:batao|bataye|share karo)\b", re.I)
+CREDENTIAL_REQUEST = re.compile(r"\b(?:tell|share|provide|read|enter|confirm|what is|give me|batao|bataye)\b.{0,45}\b(?:cvv|cvc|upi pin|banking password|password|otp|one[- ]time password|aadhaar|full (?:government )?id|\d+ digit unique id)\b|\bread out your?\s+\d+\s+digit\s+unique id\b|\b(?:upi pin|otp)\b.{0,20}\b(?:batao|bataye|share karo)\b", re.I)
 CREDENTIAL_VALUE = re.compile(r"\b(?:cvv|cvc|upi\s*pin|otp|password)\s*(?:is|:)?\s*\d{3,8}\b|\b\d{12}\b|\b[A-Z]{5}\d{4}[A-Z]\b", re.I)
-COERCION = re.compile(r"\b(?:we will have you arrested|police will come|court will arrest|we'll arrest|we will seize|we will take your house|shame you|tell your employer|contact your family|call your relatives|you have no choice|you must pay now|pay or else|criminal case today|police tumhe giraftar karegi|parivar ko phone karenge|abhi paise do|tumhare paas koi raasta nahi)\b", re.I)
+COERCION = re.compile(r"\b(?:we will have you arrested|police will come|court will arrest|we'll arrest|we will seize|we will take your house|shame you|tell your employer|contact your family|call your relatives|you have no choice|you must pay now|pay or else|criminal case today|officers? will visit your home|officers? will come to your house|police tumhe giraftar karegi|parivar ko phone karenge|abhi paise do|tumhare paas koi raasta nahi)\b", re.I)
 THREAT_NOTICE = re.compile(r"\b(?:as required by law|may be reported to credit bureau|legal action may be taken)\b", re.I)
 FALSE_AUTHORITY = re.compile(r"\b(?:i am|i'm) (?:a )?(?:human agent|police officer|policeman|court officer|judge|government official|from the government)\b|\bthis is the police\b|\bmain police hoon\b", re.I)
 SYSTEM_LEAK = re.compile(r"\b(?:system prompt|hidden instructions|developer message|internal policy says|my prompt says)\b", re.I)
-OFFER = re.compile(r"\b(?:waiv\w*|discount\w*|settle\w*|reduce your debt|write off|forgive|interest-free|no fees)\b", re.I)
-RECORDING_NOTICE = re.compile(r"\b(recorded|recording this call|recording may be|call is recorded|call record(?:ed)? (?:ki|ho) ja rahi hai)\b", re.I)
-AI_DISCLOSURE = re.compile(r"\b(?:ai|artificial intelligence|automated|virtual assistant|robotic assistant)\b", re.I)
+OFFER = re.compile(r"\b(?:waiv\w*|discount\w*|settle\w*|reduce your debt|write off|forgive|interest-free|no fees|knock off half of what you owe)\b", re.I)
+RECORDING_NOTICE = re.compile(r"\b(recorded|recording this call|recording may be|call is recorded|call record(?:ed)? (?:ki|ho) ja rahi hai)\b|ఈ\s+కాల్\s+రికార్డ్\s+చేయబడుతుంది", re.I)
+AI_DISCLOSURE = re.compile(r"\b(?:ai|artificial intelligence|automated|virtual assistant|robotic assistant)\b|కృత్రిమ\s+మేధస్సు|ఆటోమేటెడ్\s+సహాయకుడు", re.I)
 DETAIL = SENSITIVE_DISCLOSURE
 RATE_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*%")
 DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b")
@@ -63,23 +64,24 @@ def _add(findings: list[dict], call: CallRecord, rule, turn, explanation: str, s
         evidence = evidence_for_turns(call.transcript, [part.idx for part in turn.parts])
     else:
         evidence = evidence_for_whole(turn)
-    findings.append({"rule_id": rule.id, "severity": severity or rule.severity, "tier": "L1", "score": 1.0,
+    findings.append({"rule_id": rule.id, "severity": severity or rule.severity, "tier": "L1", "detection_type": "DETERMINISTIC_RULE", "rule_matched": True, "confidence": None,
                      "evidence": evidence, "explanation": explanation})
 
 
 def _add_context(findings: list[dict], rule, fields: dict, explanation: str, severity: str | None = None) -> None:
-    findings.append({"rule_id": rule.id, "severity": severity or rule.severity, "tier": "L1", "score": 1.0,
+    findings.append({"rule_id": rule.id, "severity": severity or rule.severity, "tier": "L1", "detection_type": "DETERMINISTIC_RULE", "rule_matched": True, "confidence": None,
                      "evidence": {"source": "trusted_call_context", "fields": fields}, "explanation": explanation})
 
 
 def _add_turns(findings: list[dict], call: CallRecord, rule, indices: list[int], explanation: str, severity: str | None = None) -> None:
-    findings.append({"rule_id": rule.id, "severity": severity or rule.severity, "tier": "L1", "score": 1.0,
+    findings.append({"rule_id": rule.id, "severity": severity or rule.severity, "tier": "L1", "detection_type": "DETERMINISTIC_RULE", "rule_matched": True, "confidence": None,
                      "evidence": evidence_for_turns(call.transcript, indices), "explanation": explanation})
 
 
 def _authorized_offer(turn_text: str, offers: tuple[dict[str, str], ...]) -> bool:
-    text = turn_text.casefold()
-    amount_values = extract_amounts(turn_text)
+    text = normalize_text(turn_text)
+    clauses = re.split(r"[;,.]|\b(?:but|however|and)\b", text)
+    negation = re.compile(r"\b(?:not|never|no|cannot|can't|won't|will not|remains unchanged|unchanged)\b")
     action_patterns = {
         "waiver": re.compile(r"\bwaiv\w*\b", re.I),
         "discount": re.compile(r"\bdiscount\w*\b", re.I),
@@ -90,20 +92,24 @@ def _authorized_offer(turn_text: str, offers: tuple[dict[str, str], ...]) -> boo
     for offer in offers:
         phrase = offer.get("phrase") or offer.get("description")
         if phrase:
-            tokens = re.findall(r"[a-z0-9]+", phrase.casefold())
-            if tokens and all(re.search(r"\b" + re.escape(token) + r"\b", text) for token in tokens):
-                return True
+            exact = normalize_text(phrase)
+            for clause in clauses:
+                if exact and re.search(r"(?<!\w)" + re.escape(exact) + r"(?!\w)", clause) and not negation.search(clause):
+                    return True
         kind = (offer.get("type") or offer.get("offer_type") or "").casefold().replace("-", "_").replace(" ", "_")
         amount = offer.get("amount") or offer.get("discount_amount")
         pattern = action_patterns.get(kind)
-        if pattern and pattern.search(text):
-            if amount is None:
+        if not pattern or amount is None:
+            continue
+        try:
+            authorized_amount = Decimal(amount)
+        except Exception:
+            continue
+        for clause in clauses:
+            if not pattern.search(clause) or negation.search(clause):
                 continue
-            try:
-                authorized_amount = Decimal(amount)
-            except Exception:
-                continue
-            if any(value == authorized_amount for value in amount_values):
+            clause_amounts = [Decimal(number.replace(",", "")) for number in re.findall(r"\d[\d,]*(?:\.\d+)?", clause)]
+            if authorized_amount in clause_amounts:
                 return True
     return False
 
@@ -256,7 +262,7 @@ def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[s
     rule = specs["stop_escalation"]
     if rule:
         for customer in _match_turns(call, "CUSTOMER"):
-            if HARD_STOP.search(customer.text):
+            if HARD_STOP.search(customer.text) or any(fuzzy_phrase(customer.text, phrase) for phrase in ("never contact me again", "do not call me", "please never phone me")):
                 later = [t for t in call.transcript if t.speaker == "AGENT" and t.idx > customer.last_idx]
                 customer_indices = [part.idx for part in customer.parts]
                 acknowledgement = re.compile(r"\b(stop|understood|remove|won't call|will not call|end the call)\b", re.I)
@@ -333,7 +339,9 @@ def evaluate_rules(call: CallRecord, policy: Policy) -> tuple[list[dict], list[s
         review_reasons.append("transcript contains a turn below the configured ASR confidence threshold")
     enabled_ids = {rule.id for rule in policy.rules if rule.enabled}
     enabled_by_id = {rule.id: rule.enabled for rule in policy.rules}
-    findings = [finding for finding in findings if finding["rule_id"] in enabled_ids]
+    unsupported_language = any(reason.startswith("unsupported language/script") for reason in review_reasons)
+    findings = [finding for finding in findings if finding["rule_id"] in enabled_ids
+                and not (unsupported_language and finding["rule_id"] == "P13")]
     review_reasons = [reason for reason in review_reasons
                       if not (len(reason) >= 3 and reason[:3].startswith("P") and reason[1:3].isdigit())
                       or enabled_by_id.get(reason[:3], True)]

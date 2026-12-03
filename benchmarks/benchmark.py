@@ -1,8 +1,9 @@
-"""L1 latency and optional labelled evaluation; excludes DB/network throughput."""
+"""In-process HMAC + L1/L2 latency and optional per-rule evaluation; excludes persistence."""
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import statistics
 import sys
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from voiceguard.engine import Auditor
 from voiceguard.policy import load_policy
+from voiceguard.trust import sign_context
 
 
 def percentile(samples: list[float], pct: float) -> float:
@@ -65,9 +67,14 @@ def main() -> int:
     if not records:
         parser.error("input dataset is empty")
     labels = {}
+    expected_review = set()
     if args.labels:
-        labels = {row["call_id"]: set(row["rule_ids"]) for row in
-                  (json.loads(line) for line in args.labels.read_text(encoding="utf-8").splitlines() if line.strip())}
+        for row in (json.loads(line) for line in args.labels.read_text(encoding="utf-8").splitlines() if line.strip()):
+            labels[row["call_id"]] = set(row["rule_ids"])
+            if row.get("expected_review"):
+                expected_review.add(row["call_id"])
+    benchmark_key = b"voiceguard-benchmark-key-material-32bytes"
+    os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = benchmark_key.hex()
     auditor = Auditor(load_policy(ROOT / "policies" / "2026.12.1.json"))
     durations, predicted = [], {}
     verdicts = {"PASS": 0, "VIOLATION": 0, "NEEDS_REVIEW": 0}
@@ -75,15 +82,26 @@ def main() -> int:
     started = time.perf_counter()
     for index in range(args.calls):
         begin = time.perf_counter()
-        outcome = auditor.audit(records[index % len(records)])
+        raw = json.loads(json.dumps(records[index % len(records)]))
+        raw["context_envelope"] = sign_context(raw, benchmark_key)
+        outcome = auditor.audit(raw)
         durations.append(time.perf_counter() - begin)
         verdicts[outcome["verdict"]] += 1
         review_count += bool(outcome["verdict"] == "NEEDS_REVIEW")
         predicted[outcome["call_id"]] = {f["rule_id"] for f in outcome["findings"]}
     elapsed = time.perf_counter() - started
     metrics = labelled_metrics(predicted, labels) if labels else {"available": False, "reason": "no labels supplied"}
+    if expected_review:
+        reviewed = set()
+        for record in records:
+            signed = json.loads(json.dumps(record))
+            signed["context_envelope"] = sign_context(signed, benchmark_key)
+            if auditor.audit(signed)["verdict"] == "NEEDS_REVIEW":
+                reviewed.add(record["call_id"])
+        metrics["adversarial_review"] = {"expected": len(expected_review), "routed_to_review": len(expected_review & reviewed),
+                                           "recall": round(len(expected_review & reviewed) / len(expected_review), 4)}
     print(json.dumps({
-        "scope": "serial in-process L1 evaluation only; excludes SQLite writes and I/O",
+        "scope": "serial in-process HMAC + L1/L2 evaluation; excludes SQLite writes and I/O",
         "machine": platform.platform(), "python": sys.version.split()[0],
         "dataset": str(args.input), "dataset_rows": len(records), "evaluations": args.calls,
         "elapsed_seconds": round(elapsed, 6), "evaluations_per_second": round(args.calls / elapsed, 2),

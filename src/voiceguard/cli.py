@@ -14,7 +14,7 @@ from .store import AuditStore
 def run(input_path: Path, db_path: Path, policy_path: Path) -> dict:
     policy = load_policy(policy_path)
     auditor, store = Auditor(policy), AuditStore(db_path)
-    statuses = {"CREATED": 0, "DUPLICATE": 0, "CONFLICT": 0}
+    statuses = {"CREATED": 0, "DUPLICATE": 0, "REVISION": 0, "CONFLICT": 0}
     with input_path.open(encoding="utf-8") as source:
         for line_number, line in enumerate(source, 1):
             if not line.strip():
@@ -26,8 +26,14 @@ def run(input_path: Path, db_path: Path, policy_path: Path) -> dict:
             outcome, status = store.save_once(auditor.audit(raw))
             statuses[status] += 1
             print(json.dumps(outcome, ensure_ascii=False, sort_keys=True))
+    aggregate = store.aggregate_report()
+    for rule in policy.rules:
+        if rule.enabled:
+            aggregate["violation_rate_by_rule"].setdefault(
+                rule.id, {"violations": 0, "calls": aggregate["evaluations"], "violation_rate": 0.0})
     summary = {"policy_version": policy.version, "policy_hash": policy.content_hash,
-               "ingestion": statuses, "totals": store.counts()}
+               "ingestion": statuses, "totals": store.counts(),
+               "aggregate_report": aggregate}
     print(json.dumps({"summary": summary}, sort_keys=True))
     return summary
 

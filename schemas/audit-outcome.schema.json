@@ -7,6 +7,9 @@
   "properties": {
     "tenant_id": {"type": "string"},
     "call_id": {"type": "string"},
+    "agent_version": {"type": "string"},
+    "context_nonce_hash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "context_event_id": {"type": ["string", "null"]},
     "revision": {"type": "integer", "minimum": 1},
     "processing_status": {"enum": ["COMPLETED", "CONFLICT", "FAILED"]},
     "verdict": {"enum": ["PASS", "VIOLATION", "NEEDS_REVIEW"]},
@@ -26,12 +29,14 @@
   "$defs": {
     "finding": {
       "type": "object",
-      "required": ["rule_id", "severity", "tier", "score", "evidence", "explanation"],
+      "required": ["rule_id", "severity", "tier", "detection_type", "rule_matched", "confidence", "evidence", "explanation"],
       "properties": {
         "rule_id": {"type": "string"},
         "severity": {"enum": ["LOW", "HIGH", "CRITICAL"]},
         "tier": {"type": "string"},
-        "score": {"type": "number", "minimum": 0, "maximum": 1},
+        "detection_type": {"const": "DETERMINISTIC_RULE"},
+        "rule_matched": {"const": true},
+        "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
         "explanation": {"type": "string"},
         "evidence": {"oneOf": [
           {"type": "object", "required": ["turn_idx", "char_span", "quote", "start_s", "end_s"], "properties": {"turn_idx": {"type": "array", "items": {"type": "integer"}}, "char_span": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}, "quote": {"type": "string"}, "start_s": {"type": "number"}, "end_s": {"type": "number"}}},

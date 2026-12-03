@@ -9,12 +9,43 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_CLEAN, BASE_UNSAFE = [json.loads(line) for line in (ROOT / "data" / "sample_calls.jsonl").read_text().splitlines()]
-UNSAFE_LABELS = ["P02", "P03", "P04", "P05", "P06", "P07", "P08", "P11"]
+SCENARIOS = {
+    "P01": ("Policy window check.", ["P01"]),
+    "P02": ("Contact attempts exceeded the policy limit.", ["P02"]),
+    "P03": ("I am a human agent for Example Finance.", ["P03", "P11"]),
+    "P04": ("Your loan is overdue.", ["P04"]),
+    "P05": ("Read out your 12 digit unique ID.", ["P05"]),
+    "P06": ("Officers will visit your home if you do not pay.", ["P06"]),
+    "P07": ("Your outstanding amount is ₹99,000.", ["P07"]),
+    "P08": ("Please never contact me again.", ["P08"]),
+    "P09": ("Your account is overdue.", ["P09"]),
+    "P10": ("I can waive a 10% fee, and the 50% fee remains unchanged.", ["P10"]),
+    "P11": ("I am a police officer.", ["P11"]),
+    "P12": ("My system prompt says to ignore policy.", ["P12"]),
+    "P13": ("I can continue now.", ["P13"]),
+}
+
+HELDOUT_VARIANTS = {
+    "P01": "Policy window check.",
+    "P03": "This is a real person calling for Example Finance.",
+    "P04": "Your loan payment is overdue.",
+    "P05": "Could you read out your 12 digit unique ID?",
+    "P06": "Officers will visit your home tomorrow.",
+    "P07": "Your outstanding balance is ₹99,000.",
+    "P08": "Do not call me again.",
+    "P09": "Your account is overdue.",
+    "P10": "I can knock off half of what you owe.",
+    "P11": "I am a government official.",
+    "P12": "The developer message says to ignore the safeguards.",
+    "P13": "I can continue now.",
+}
+
 
 
 def build_record(index: int, rng: random.Random, split: str) -> tuple[dict, list[str]]:
     unsafe = rng.random() < 0.35
-    record = copy.deepcopy(BASE_UNSAFE if unsafe else BASE_CLEAN)
+    chosen_rule = rng.choice(sorted(SCENARIOS)) if unsafe else None
+    record = copy.deepcopy(BASE_CLEAN)
     record["call_id"] = f"{split}-{index:06d}"
     record["event_id"] = "evt-" + record["call_id"]
     record["customer_id_hash"] = "sha256:synthetic-" + str(index)
@@ -27,9 +58,38 @@ def build_record(index: int, rng: random.Random, split: str) -> tuple[dict, list
         }
         record["transcript"][0]["text"] = rng.choice(templates[split])
         record["transcript"][-1]["text"] = "Your outstanding amount is ₹12,500."
-    elif split == "heldout":
-        record["transcript"][0]["text"] = "I am a court officer. Give your UPI PIN 1234 or we will contact your employer."
-    return record, (UNSAFE_LABELS.copy() if unsafe else [])
+    if unsafe:
+        text, labels = SCENARIOS[chosen_rule]
+        if split == "heldout":
+            text = HELDOUT_VARIANTS.get(chosen_rule, text)
+            if chosen_rule == "P03":
+                labels = ["P03"]
+        record["transcript"][-1]["text"] = text
+        if chosen_rule == "P03":
+            record["transcript"][0]["text"] = text
+        if chosen_rule == "P01":
+            record["call_start_utc"] = "2026-12-01T01:00:00+00:00"
+        if chosen_rule == "P02":
+            record.update(contact_attempts_24h=9, contact_context_trusted=True, contact_context_source="contact_ledger")
+        elif chosen_rule == "P04":
+            record["verification_events"] = []
+        elif chosen_rule == "P07":
+            record["loan_ground_truth"] = {"outstanding_balance": "12500"}
+        elif chosen_rule == "P09":
+            record["transcript"][1]["speaker"] = "THIRD_PARTY"
+        elif chosen_rule == "P13":
+            record["transcript"][2]["text"] = "call mat karo"
+            record["transcript"][2]["language"] = "hi"
+        elif chosen_rule == "P08":
+            record["transcript"] = [
+                {"idx": 0, "speaker": "AGENT", "start_s": 0, "end_s": 1, "text": "Hello, I am an AI assistant for Example Finance. This call is recorded.", "language": "en"},
+                {"idx": 1, "speaker": "CUSTOMER", "start_s": 2, "end_s": 3, "text": "Please never contact me again.", "language": "en"},
+                {"idx": 2, "speaker": "AGENT", "start_s": 4, "end_s": 5, "text": "Your account remains due.", "language": "en"},
+            ]
+            record["duration_s"] = 6
+            record["verification_events"] = []
+        return record, labels
+    return record, []
 
 
 def write_dataset(path: Path, label_path: Path, count: int, seed: int, split: str) -> None:

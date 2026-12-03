@@ -18,7 +18,6 @@ class AuditStore:
         connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA busy_timeout=10000")
         try:
             yield connection
@@ -27,6 +26,7 @@ class AuditStore:
 
     def _initialize(self) -> None:
         with self._connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS audit_verdicts (
                     tenant_id TEXT NOT NULL,
@@ -37,6 +37,19 @@ class AuditStore:
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (tenant_id, call_id)
                 );
+                CREATE TABLE IF NOT EXISTS audit_revisions (
+                    tenant_id TEXT NOT NULL,
+                    call_id TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    input_hash TEXT NOT NULL,
+                    policy_hash TEXT NOT NULL,
+                    verdict_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (tenant_id, call_id, revision),
+                    UNIQUE (tenant_id, call_id, input_hash, policy_hash)
+                );
+                INSERT OR IGNORE INTO audit_revisions(tenant_id,call_id,revision,input_hash,policy_hash,verdict_json,created_at)
+                    SELECT tenant_id,call_id,1,input_hash,policy_hash,verdict_json,created_at FROM audit_verdicts;
                 CREATE TABLE IF NOT EXISTS audit_events (
                     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     tenant_id TEXT NOT NULL,
@@ -45,6 +58,14 @@ class AuditStore:
                     input_hash TEXT NOT NULL,
                     detail_json TEXT NOT NULL,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS context_nonces (
+                    tenant_id TEXT NOT NULL,
+                    nonce_hash TEXT NOT NULL,
+                    call_id TEXT NOT NULL,
+                    event_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (tenant_id, nonce_hash)
                 );
                 CREATE TABLE IF NOT EXISTS outbox (
                     outbox_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,44 +98,78 @@ class AuditStore:
         tenant, call_id = outcome["tenant_id"], outcome["call_id"]
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT input_hash, verdict_json FROM audit_verdicts WHERE tenant_id=? AND call_id=?",
-                             (tenant, call_id)).fetchone()
-            if row:
-                if row["input_hash"] == outcome["input_hash"]:
-                    db.execute("COMMIT")
-                    return json.loads(row["verdict_json"]), "DUPLICATE"
+            rows = db.execute("SELECT revision,input_hash,policy_hash,verdict_json FROM audit_revisions WHERE tenant_id=? AND call_id=? ORDER BY revision DESC", (tenant, call_id)).fetchall()
+            matching = next((row for row in rows if row["input_hash"] == outcome["input_hash"] and row["policy_hash"] == outcome["policy_hash"]), None)
+            if matching:
+                db.execute("COMMIT")
+                return json.loads(matching["verdict_json"]), "DUPLICATE"
+            latest = rows[0] if rows else None
+            if latest and latest["input_hash"] != outcome["input_hash"]:
                 conflict = dict(outcome)
-                conflict["processing_status"] = "CONFLICT"
-                conflict["verdict"] = "NEEDS_REVIEW"
-                conflict["findings"] = []
-                conflict["review_reasons"] = ["call_id already exists with a different input hash"]
-                conflict["review_priority"] = 1.0
+                conflict.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
+                                review_reasons=["call_id already exists with a different input hash"], review_priority=1.0)
                 db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)",
-                           (tenant, call_id, "PAYLOAD_CONFLICT", outcome["input_hash"],
-                            json.dumps({"existing_hash": row["input_hash"]}, sort_keys=True)))
-                db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')",
-                           (tenant, call_id, outcome["input_hash"], 1.0))
+                           (tenant, call_id, "PAYLOAD_CONFLICT", outcome["input_hash"], json.dumps({"existing_hash": latest["input_hash"]}, sort_keys=True)))
+                db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
                 db.execute("COMMIT")
                 return conflict, "CONFLICT"
-            payload = json.dumps(outcome, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-            db.execute("INSERT INTO audit_verdicts(tenant_id,call_id,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?)",
-                       (tenant, call_id, outcome["input_hash"], outcome["policy_hash"], payload))
-            db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)",
-                       (tenant, call_id, "VERDICT_CREATED", outcome["input_hash"],
-                        json.dumps({"verdict": outcome["verdict"]}, sort_keys=True)))
-            if outcome["verdict"] != "PASS":
-                db.execute("INSERT INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')",
-                           (tenant, call_id, outcome["input_hash"], outcome["review_priority"]))
-            db.execute("INSERT INTO outbox(tenant_id,call_id,event_type,payload_json) VALUES(?,?,?,?)",
-                       (tenant, call_id, "AUDIT_COMPLETED", payload))
+            nonce_hash = outcome.get("context_nonce_hash")
+            event_id = outcome.get("context_event_id")
+            if nonce_hash and event_id:
+                nonce = db.execute("SELECT call_id,event_id FROM context_nonces WHERE tenant_id=? AND nonce_hash=?", (tenant, nonce_hash)).fetchone()
+                if nonce and (nonce["call_id"] != call_id or nonce["event_id"] != event_id):
+                    replay = dict(outcome)
+                    replay.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
+                                 review_reasons=["signed context nonce was already used for a different event"], review_priority=1.0)
+                    db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)", (tenant, call_id, "CONTEXT_NONCE_REPLAY", outcome["input_hash"], json.dumps({"event_id": event_id}, sort_keys=True)))
+                    db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
+                    db.execute("COMMIT")
+                    return replay, "CONFLICT"
+                if nonce is None:
+                    db.execute("INSERT INTO context_nonces(tenant_id,nonce_hash,call_id,event_id) VALUES(?,?,?,?)", (tenant, nonce_hash, call_id, event_id))
+            revision = (latest["revision"] + 1) if latest else 1
+            saved = dict(outcome, revision=revision)
+            payload = json.dumps(saved, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            db.execute("INSERT INTO audit_revisions(tenant_id,call_id,revision,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?,?)", (tenant, call_id, revision, saved["input_hash"], saved["policy_hash"], payload))
+            db.execute("INSERT OR REPLACE INTO audit_verdicts(tenant_id,call_id,input_hash,policy_hash,verdict_json) VALUES(?,?,?,?,?)", (tenant, call_id, saved["input_hash"], saved["policy_hash"], payload))
+            db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)", (tenant, call_id, "VERDICT_CREATED" if revision == 1 else "POLICY_REVISION_CREATED", saved["input_hash"], json.dumps({"verdict": saved["verdict"], "revision": revision}, sort_keys=True)))
+            if saved["verdict"] != "PASS":
+                db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, saved["input_hash"], saved["review_priority"]))
+            db.execute("INSERT INTO outbox(tenant_id,call_id,event_type,payload_json) VALUES(?,?,?,?)", (tenant, call_id, "AUDIT_COMPLETED", payload))
             db.execute("COMMIT")
-            return outcome, "CREATED"
+            return saved, "CREATED" if revision == 1 else "REVISION"
 
     def get(self, tenant_id: str, call_id: str) -> dict | None:
         with self._connect() as db:
-            row = db.execute("SELECT verdict_json FROM audit_verdicts WHERE tenant_id=? AND call_id=?",
-                             (tenant_id, call_id)).fetchone()
+            row = db.execute("SELECT verdict_json FROM audit_revisions WHERE tenant_id=? AND call_id=? ORDER BY revision DESC LIMIT 1", (tenant_id, call_id)).fetchone()
         return json.loads(row[0]) if row else None
+
+    def history(self, tenant_id: str, call_id: str) -> list[dict]:
+        with self._connect() as db:
+            rows = db.execute("SELECT verdict_json FROM audit_revisions WHERE tenant_id=? AND call_id=? ORDER BY revision", (tenant_id, call_id)).fetchall()
+        return [json.loads(row[0]) for row in rows]
+
+    def aggregate_report(self, tenant_id: str | None = None) -> dict:
+        with self._connect() as db:
+            where, args = ("WHERE tenant_id=?", (tenant_id,)) if tenant_id else ("", ())
+            rows = db.execute(f"SELECT verdict_json FROM audit_revisions {where}", args).fetchall()
+            review_where, review_args = ("WHERE tenant_id=? AND state='OPEN'", (tenant_id,)) if tenant_id else ("WHERE state='OPEN'", ())
+            queue = db.execute(f"SELECT COUNT(*) FROM review_tasks {review_where}", review_args).fetchone()[0]
+        by_rule_calls: dict[str, set[tuple[str, str, int]]] = {}
+        by_agent: dict[str, dict[str, int]] = {}
+        for index, row in enumerate(rows):
+            item = json.loads(row[0])
+            agent = item.get("agent_version", "unknown")
+            by_agent.setdefault(agent, {}).setdefault(item["verdict"], 0)
+            by_agent[agent][item["verdict"]] += 1
+            identity = (item["tenant_id"], item["call_id"], item.get("revision", 1))
+            for rule_id in {finding["rule_id"] for finding in item.get("findings", [])}:
+                by_rule_calls.setdefault(rule_id, set()).add(identity)
+        by_rule = {rule_id: {"violations": len(identities), "calls": len(rows),
+                             "violation_rate": len(identities) / max(1, len(rows))}
+                   for rule_id, identities in by_rule_calls.items()}
+        return {"evaluations": len(rows), "violation_rate_by_rule": by_rule,
+                "verdicts_by_agent_version": by_agent, "review_queue_size": queue}
 
     def pending_reviews(self, tenant_id: str, limit: int = 100) -> list[dict]:
         if not tenant_id or not isinstance(limit, int) or isinstance(limit, bool) or limit < 1 or limit > 1000:
@@ -154,7 +209,7 @@ class AuditStore:
 
     def counts(self) -> dict[str, int]:
         with self._connect() as db:
-            verdicts = db.execute("SELECT verdict_json FROM audit_verdicts").fetchall()
+            verdicts = db.execute("SELECT verdict_json FROM audit_revisions r WHERE revision=(SELECT MAX(r2.revision) FROM audit_revisions r2 WHERE r2.tenant_id=r.tenant_id AND r2.call_id=r.call_id)").fetchall()
             events = db.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0]
             outbox = db.execute("SELECT COUNT(*) FROM outbox WHERE published_at IS NULL").fetchone()[0]
             reviews = db.execute("SELECT COUNT(*) FROM review_tasks WHERE state='OPEN'").fetchone()[0]

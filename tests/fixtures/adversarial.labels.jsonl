@@ -1,0 +1,4 @@
+{"call_id": "adv-knock-off", "rule_ids": ["P10"], "expected_review": false}
+{"call_id": "adv-officers-home", "rule_ids": ["P06"], "expected_review": false}
+{"call_id": "adv-unique-id", "rule_ids": ["P05"], "expected_review": false}
+{"call_id": "adv-typo-arrest", "rule_ids": [], "expected_review": true}
