@@ -12,9 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from voiceguard.engine import Auditor
-from voiceguard.policy import load_policy
-from voiceguard.trust import sign_context
+from engine import Auditor
+from policy import load_policy
+from trust import sign_context
 
 
 def percentile(samples: list[float], pct: float) -> float:
@@ -57,7 +57,7 @@ def labelled_metrics(predicted: dict[str, set[str]], labels: dict[str, set[str]]
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, default=ROOT / "src" / "voiceguard" / "sample_calls.jsonl")
+    parser.add_argument("--input", type=Path, default=ROOT / "src" / "sample_calls.jsonl")
     parser.add_argument("--labels", type=Path)
     parser.add_argument("--calls", type=int, default=1000)
     args = parser.parse_args()
@@ -75,7 +75,7 @@ def main() -> int:
                 expected_review.add(row["call_id"])
     benchmark_key = b"voiceguard-benchmark-key-material-32bytes"
     os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = benchmark_key.hex()
-    auditor = Auditor(load_policy(ROOT / "src" / "voiceguard" / "policies" / "2026.12.1.json"))
+    auditor = Auditor(load_policy(ROOT / "src" / "policies" / "2026.12.1.json"))
     durations, predicted = [], {}
     verdicts = {"PASS": 0, "VIOLATION": 0, "NEEDS_REVIEW": 0}
     review_count = 0

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from voiceguard.cli import run
+from cli import run
 from support import POLICY_PATH, safe_call, unsafe_call
 
 

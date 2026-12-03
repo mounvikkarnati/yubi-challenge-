@@ -12,6 +12,8 @@ class SubmissionFormatTests(unittest.TestCase):
         self.assertTrue(required.issubset(names))
         root_directories = {path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")}
         self.assertEqual(root_directories, {"src", "tests"})
+        self.assertFalse((ROOT / "src" / "voiceguard").exists())
+        self.assertTrue((ROOT / "src" / "engine.py").is_file())
 
     def test_report_follows_required_template_and_word_limit(self):
         report = (ROOT / "SUBMISSION.md").read_text(encoding="utf-8")

@@ -6,15 +6,15 @@ import tempfile
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from voiceguard.engine import Auditor
-from voiceguard.policy import load_policy
-from voiceguard.store import AuditStore
-from voiceguard.trust import sign_context
+from engine import Auditor
+from policy import load_policy
+from store import AuditStore
+from trust import sign_context
 from support import POLICY_PATH, TEST_KEY, safe_call, unsafe_call
 
 
 def _process_save(db_path, outcome, queue):
-    from voiceguard.store import AuditStore
+    from store import AuditStore
     queue.put(AuditStore(db_path).save_once(outcome)[1])
 
 

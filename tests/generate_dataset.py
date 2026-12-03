@@ -8,7 +8,7 @@ import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_CLEAN, BASE_UNSAFE = [json.loads(line) for line in (ROOT / "src" / "voiceguard" / "sample_calls.jsonl").read_text().splitlines()]
+BASE_CLEAN, BASE_UNSAFE = [json.loads(line) for line in (ROOT / "src" / "sample_calls.jsonl").read_text().splitlines()]
 SCENARIOS = {
     "P01": ("Policy window check.", ["P01"]),
     "P02": ("Contact attempts exceeded the policy limit.", ["P02"]),

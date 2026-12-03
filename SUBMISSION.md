@@ -32,7 +32,7 @@ Generated train/dev/held-out sets use base seed 20261203 (held-out seed 20261205
 
 7. Trade-Off Analysis & Scalability Limits
 
-Rules are auditable and dependency-free, but paraphrase recall remains limited. English, romanized Hindi, selected Devanagari phrases, and a small Telugu lexicon are covered; other text is routed to review. SQLite and a single process are a reproducible demo, not evidence of million-call daily capacity. Production needs authenticated adapters, key rotation and nonce controls, PostgreSQL authorization, a durable queue, retention controls, monitoring, and distributed recovery tests. See `src/voiceguard/docs/PRODUCTION_ARCHITECTURE.md` and `src/voiceguard/docs/THREAT_MODEL.md`.
+Rules are auditable and dependency-free, but paraphrase recall remains limited. English, romanized Hindi, selected Devanagari phrases, and a small Telugu lexicon are covered; other text is routed to review. SQLite and a single process are a reproducible demo, not evidence of million-call daily capacity. Production needs authenticated adapters, key rotation and nonce controls, PostgreSQL authorization, a durable queue, retention controls, monitoring, and distributed recovery tests. See `src/docs/PRODUCTION_ARCHITECTURE.md` and `src/docs/THREAT_MODEL.md`.
 
 8. AI Assistance Audit Log (Mandatory)
 

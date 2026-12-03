@@ -11,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from voiceguard.engine import Auditor
-from voiceguard.policy import load_policy
+from engine import Auditor
+from policy import load_policy
 
 
 def percentile(values: list[float], pct: float) -> float:
@@ -58,7 +58,7 @@ def run_rate(auditor: Auditor, records: list[dict], calls: int, arrival_rate: fl
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, default=ROOT / "src" / "voiceguard" / "sample_calls.jsonl")
+    parser.add_argument("--input", type=Path, default=ROOT / "src" / "sample_calls.jsonl")
     parser.add_argument("--calls", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--rates", type=float, nargs="+", default=[23.0, 60.0])
@@ -68,7 +68,7 @@ def main() -> int:
     records = [json.loads(line) for line in args.input.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not records:
         parser.error("input dataset is empty")
-    auditor = Auditor(load_policy(ROOT / "src" / "voiceguard" / "policies" / "2026.12.1.json"))
+    auditor = Auditor(load_policy(ROOT / "src" / "policies" / "2026.12.1.json"))
     reports = [run_rate(auditor, records, args.calls, rate, args.workers) for rate in args.rates]
     print(json.dumps({"scope": "scheduled concurrent in-process L1; excludes SQLite and network I/O",
                       "machine": __import__("platform").platform(), "python": sys.version.split()[0],

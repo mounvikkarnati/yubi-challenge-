@@ -5,13 +5,13 @@ from datetime import datetime, timezone
 import hashlib
 from typing import Any, Protocol
 
-from .fsm import project_states
-from .models import CallRecord, InputError, input_digest, parse_call
-from .policy import Policy
-from .rules import evaluate_rules
-from .coverage import coverage_reasons
-from .trust import verify_context, nonce_fingerprint
-from .l2 import uncertain_risk_reasons
+from fsm import project_states
+from models import CallRecord, InputError, input_digest, parse_call
+from policy import Policy
+from rules import evaluate_rules
+from coverage import coverage_reasons
+from trust import verify_context, nonce_fingerprint
+from l2 import uncertain_risk_reasons
 
 
 class Evaluator(Protocol):

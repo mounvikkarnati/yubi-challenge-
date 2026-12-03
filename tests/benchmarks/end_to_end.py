@@ -14,10 +14,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from voiceguard.engine import Auditor
-from voiceguard.policy import load_policy
-from voiceguard.store import AuditStore
-from voiceguard.trust import sign_context
+from engine import Auditor
+from policy import load_policy
+from store import AuditStore
+from trust import sign_context
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -27,7 +27,7 @@ def main() -> int:
     if args.calls < 1: parser.error("--calls must be positive")
     key = secrets.token_bytes(32)
     os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = key.hex()
-    base = json.loads((ROOT / "src/voiceguard/sample_calls.jsonl").read_text().splitlines()[0])
+    base = json.loads((ROOT / "src/sample_calls.jsonl").read_text().splitlines()[0])
     temporary = None
     if args.db is None:
         import tempfile
@@ -36,7 +36,7 @@ def main() -> int:
     else:
         db_path = args.db
         if db_path.exists(): db_path.unlink()
-    auditor, store = Auditor(load_policy(ROOT / "src/voiceguard/policies/2026.12.1.json")), AuditStore(db_path)
+    auditor, store = Auditor(load_policy(ROOT / "src/policies/2026.12.1.json")), AuditStore(db_path)
     latencies = []
     write_latencies = []
     cpu_start = resource.getrusage(resource.RUSAGE_SELF)

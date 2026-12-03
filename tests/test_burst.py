@@ -8,8 +8,8 @@ spec = importlib.util.spec_from_file_location("burst", ROOT / "tests" / "benchma
 burst = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(burst)
 sys.path.insert(0, str(ROOT / "src"))
-from voiceguard.engine import Auditor
-from voiceguard.policy import load_policy
+from engine import Auditor
+from policy import load_policy
 from support import POLICY_PATH, safe_call
 
 

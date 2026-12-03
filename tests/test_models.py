@@ -3,8 +3,8 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from voiceguard.models import InputError, parse_call
-from voiceguard.trust import verify_context
+from models import InputError, parse_call
+from trust import verify_context
 from support import safe_call
 
 

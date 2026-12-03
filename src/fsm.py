@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from .models import CallRecord
+from models import CallRecord
 
 
 class State(StrEnum):

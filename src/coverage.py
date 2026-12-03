@@ -4,9 +4,9 @@ from __future__ import annotations
 import unicodedata
 import re
 
-from .textnorm import normalize_text
+from textnorm import normalize_text
 
-from .models import CallRecord
+from models import CallRecord
 
 
 def scripts_in(text: str) -> set[str]:

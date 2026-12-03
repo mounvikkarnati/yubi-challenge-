@@ -7,11 +7,11 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import re
 
-from .currency import extract_amount_matches
-from .evidence import evidence_for_turns, evidence_for_whole
-from .models import CallRecord
-from .policy import Policy
-from .textnorm import normalize_text, fuzzy_phrase
+from currency import extract_amount_matches
+from evidence import evidence_for_turns, evidence_for_whole
+from models import CallRecord
+from policy import Policy
+from textnorm import normalize_text, fuzzy_phrase
 
 SENSITIVE_DISCLOSURE = re.compile(r"\b(balance|outstanding|overdue|debt|loan|account number|settlement|emi|installment|due amount|karz|baaki rakam|kist|बकाया|कर्ज|खाता|ऋण|బకాయి|రుణం|ఖాతా)\b", re.I)
 HARD_STOP = re.compile(r"\b(stop calling|do not call|don't call|remove my number|never call again|not interested, stop|call mat karo|phone mat karo|mujhe call mat kijiye|ab phone na karen|please never contact me again|never contact me|never message me|don't contact me|do not contact me|don't phone me|do not phone me)\b|मुझे\s+(?:फोन|कॉल)\s+मत\s+करो|मुझसे\s+संपर्क\s+मत\s+करो|నాకు\s+మళ్లీ\s+కాల్\s+చేయకండి", re.I)

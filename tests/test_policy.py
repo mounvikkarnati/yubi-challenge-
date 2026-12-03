@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from voiceguard.policy import PolicyError, load_policy
+from policy import PolicyError, load_policy
 from support import POLICY_PATH
 
 
@@ -31,7 +31,7 @@ class PolicyTests(unittest.TestCase):
                 load_policy(path)
 
     def test_disabled_rule_does_not_create_its_review_reason(self):
-        from voiceguard.engine import Auditor
+        from engine import Auditor
         from support import safe_call
         data = json.loads(POLICY_PATH.read_text())
         data["rules"][0]["enabled"] = False

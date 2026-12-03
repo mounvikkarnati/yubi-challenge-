@@ -14,7 +14,7 @@ This single command signs the bundled synthetic context with a temporary key, va
 
 ## Repository layout
 
-The root follows the challenge layout: this README, `SUBMISSION.md`, `Dockerfile`, `src/`, and `tests/`. `Makefile`, `.gitignore`, `.dockerignore`, and `pyproject.toml` support execution and reproducibility. Policies, schemas, sample data, and architecture notes live under `src/voiceguard/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.
+The root follows the challenge layout: this README, `SUBMISSION.md`, `Dockerfile`, `src/`, and `tests/`. `Makefile`, `.gitignore`, `.dockerignore`, and `pyproject.toml` support execution and reproducibility. Policies, schemas, sample data, and architecture notes live under `src/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.
 
 ## Architecture
 
@@ -22,7 +22,7 @@ The root follows the challenge layout: this README, `SUBMISSION.md`, `Dockerfile
 
 Privileged contact, consent, verification, loan, and offer context requires an HMAC-SHA256 envelope bound to tenant, call, event, timestamp, nonce, key ID, and the context fields. Configure `VOICEGUARD_CONTEXT_HMAC_KEY` with a hex key of at least 32 bytes; use `VOICEGUARD_CONTEXT_KEY_ID` for a non-default key identifier. Keys stay outside the repository. Invalid or replayed context routes to review. Unsupported language, script, or text outside the covered phrase set also routes to review. Deterministic matches use `confidence: null`, not calibrated probabilities.
 
-SQLite is a local demo store. `src/voiceguard/docs/PRODUCTION_ARCHITECTURE.md` describes the proposed PostgreSQL, Kafka, worker, and outbox deployment. The current code does not claim distributed exactly-once processing or production capacity.
+SQLite is a local demo store. `src/docs/PRODUCTION_ARCHITECTURE.md` describes the proposed PostgreSQL, Kafka, worker, and outbox deployment. The current code does not claim distributed exactly-once processing or production capacity.
 
 ## Data and benchmarks
 

@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 import sys
 
-from .engine import Auditor
-from .policy import PolicyError, load_policy
-from .store import AuditStore
+from engine import Auditor
+from policy import PolicyError, load_policy
+from store import AuditStore
 
 
 def run(input_path: Path, db_path: Path, policy_path: Path) -> dict:

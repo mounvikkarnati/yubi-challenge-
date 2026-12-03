@@ -7,7 +7,7 @@ import hmac
 import os
 import secrets
 
-from .models import canonical_json
+from models import canonical_json
 
 TRUSTED_FIELDS = ("dnc", "contact_attempts_24h", "connected_calls_24h",
                   "contact_context_trusted", "contact_context_source",

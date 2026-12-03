@@ -1,8 +1,8 @@
 """Conservative pure-Python L2: high-risk near matches only route to review."""
 from __future__ import annotations
 
-from .models import CallRecord
-from .textnorm import fuzzy_phrase, normalize_text, edit_distance
+from models import CallRecord
+from textnorm import fuzzy_phrase, normalize_text, edit_distance
 
 L2_RISK_PHRASES = (
     "we will have you arrested", "officers will visit your home",

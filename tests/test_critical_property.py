@@ -5,8 +5,8 @@ import string
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from voiceguard.engine import Auditor
-from voiceguard.policy import load_policy
+from engine import Auditor
+from policy import load_policy
 from support import POLICY_PATH, safe_call
 
 try:

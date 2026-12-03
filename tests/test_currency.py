@@ -3,7 +3,7 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from voiceguard.currency import extract_amounts, parse_indian_amount
+from currency import extract_amounts, parse_indian_amount
 
 
 class IndianAmountTests(unittest.TestCase):
