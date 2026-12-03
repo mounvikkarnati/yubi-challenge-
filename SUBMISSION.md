@@ -3,7 +3,7 @@ Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
 Candidate Name: Mounvik Karnati
 Institution & Roll Identifier: Vellore Institute of Technology | 23BCE8843
 GitHub Repository Link: https://github.com/mounvikkarnati/yubi-problem-4
-Target Commit Hash: 6a13497e56a893dd0b316c57ca06579d239766d1
+Target Commit Hash: b46159e40678af48979d7a2c017ad8d66388d4c6
 Handoff: Evaluate this frozen implementation commit; a metadata-only report commit follows.
 
 1. Problem Definition
