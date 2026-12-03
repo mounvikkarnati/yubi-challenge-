@@ -4,17 +4,32 @@ VoiceGuard audits completed, diarized AI voice-agent calls against configurable 
 
 ## Run
 
-Requirements: Docker. The container uses a digest-pinned CPython 3.11.11 image and has no runtime package dependencies. The optional Hypothesis dependency is exactly pinned in `tests/requirements-dev.txt`.
+The container uses a digest-pinned CPython 3.11.11 image and has no runtime package dependencies. `make run` uses Docker when its daemon is available; otherwise it runs the same bundled sample through the local Python demo. The local path requires CPython 3.11–3.13. `pyproject.toml` records the supported Python range and pins the optional Hypothesis test dependency; `tests/requirements-dev.txt` mirrors that exact test pin.
 
 ```sh
-docker build -t yubi-challenge . && docker run --rm yubi-challenge
+make run
 ```
 
-This one-line routine builds the container, signs the bundled synthetic context with a temporary key, validates and audits the sample calls, writes a fresh temporary SQLite ledger, and prints the outcomes and aggregate report. The application run takes seconds; the first build may download the pinned base image. Network access is needed only to retrieve the image if it is not cached.
+This one-line routine signs the bundled synthetic context with a temporary key, validates and audits the sample calls, writes a fresh temporary SQLite ledger, and prints the outcomes and aggregate report. With Docker, it builds and runs the pinned image; the first build may download the base image. Without a Docker daemon, it runs locally using Python's standard library. Both paths take seconds on the sample data.
 
 ## Repository layout
 
-The repository root contains the five challenge entries: `README.md`, `SUBMISSION.md`, `Dockerfile`, `src/`, and `tests/`. Policies, schemas, sample data, and architecture notes live under `src/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.
+The repository root follows this layout, with the supporting run, dependency, and ignore files alongside the required challenge entries:
+
+```text
+yubi-challenge-/
+├── README.md
+├── SUBMISSION.md
+├── Dockerfile
+├── Makefile
+├── pyproject.toml
+├── .gitignore
+├── .dockerignore
+├── src/
+└── tests/
+```
+
+Policies, schemas, sample data, and architecture notes live under `src/`; tests, adversarial fixtures, generation scripts, and benchmarks live under `tests/`.
 
 ## Architecture
 

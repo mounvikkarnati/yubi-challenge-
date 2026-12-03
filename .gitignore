@@ -1,0 +1,17 @@
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+
+# Generated datasets and runtime state
+tests/generated/
+*.sqlite3
+*.db
+
+# Local tooling and packaging output
+.DS_Store
+.coverage
+build/
+dist/
+*.egg-info/

@@ -7,9 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class SubmissionFormatTests(unittest.TestCase):
     def test_repository_root_matches_challenge_layout(self):
-        required = {"README.md", "SUBMISSION.md", "Dockerfile", "src", "tests"}
+        required = {"README.md", "SUBMISSION.md", "Dockerfile", "src", "tests", "Makefile", "pyproject.toml"}
         names = {path.name for path in ROOT.iterdir()}
         self.assertTrue(required.issubset(names))
+        self.assertTrue({".gitignore", ".dockerignore"}.issubset(names))
         visible_entries = {path.name for path in ROOT.iterdir() if not path.name.startswith(".")}
         self.assertEqual(visible_entries, required)
         root_directories = {path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")}

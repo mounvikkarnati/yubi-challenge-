@@ -17,7 +17,7 @@ The CLI validates call events, verifies signed upstream context, applies a pinne
 
 3. User Interface Design wherever applicable
 
-A CLI processes JSONL. `docker build -t yubi-challenge . && docker run --rm yubi-challenge` builds the pinned container, signs synthetic context with an ephemeral key, uses fresh temporary SQLite storage, and prints outcomes and aggregates. An explicit transcript-only mode accepts unsigned JSONL for screening, excludes trust-dependent checks, and marks every result as a limited-scope evaluation; it is not a full compliance verdict.
+A CLI processes JSONL. `make run` builds and runs the pinned container when Docker is available, or uses the standard-library local demo otherwise; both paths sign synthetic context with an ephemeral key, use fresh temporary SQLite storage, and print outcomes and aggregates. An explicit transcript-only mode accepts unsigned JSONL for screening, excludes trust-dependent checks, and marks every result as a limited-scope evaluation; it is not a full compliance verdict.
 
 4. System Architecture & Technical Approach
 
@@ -25,7 +25,7 @@ CPython 3.11–3.13 and the standard library implement typed records, JSON schem
 
 5. Invariants, Concurrency & Edge Conditions
 
-The 84-test suite covers malformed events, HMAC tampering, language gates, critical findings, offer attacks, process duplicates, tenant isolation, policy revisions, review labels, paraphrase regressions, batched persistence, and repeated conflict idempotency. A seeded 128-case suffix-noise invariant check runs without extras; installing the pinned test extra enables an additional Hypothesis property test. P08 remains CRITICAL. P10 requires contiguous phrase or same-clause action and amount matching, and refuses are not treated as offers. SQLite is the local persistence target; deployment delivery is at least once, not distributed exactly once.
+The 87-test suite covers malformed events, HMAC tampering, language gates, critical findings, offer attacks, process duplicates, tenant isolation, policy revisions, review labels, paraphrase regressions, batched persistence, and repeated conflict idempotency. A seeded 128-case suffix-noise invariant check runs without extras; the pinned Hypothesis property tests are also included when the test extra is installed. P08 remains CRITICAL. P10 requires contiguous phrase or same-clause action and amount matching, and refuses are not treated as offers. SQLite is the local persistence target; deployment delivery is at least once, not distributed exactly once.
 
 6. Empirical Benchmarks & Performance Metrics
 
