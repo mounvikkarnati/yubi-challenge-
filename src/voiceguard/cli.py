@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Audit diarized AI voice-agent calls")
     parser.add_argument("--input", type=Path, required=True, help="JSONL call records")
     parser.add_argument("--db", type=Path, default=Path("voiceguard.sqlite3"), help="SQLite ledger path")
-    parser.add_argument("--policy", type=Path, default=Path(__file__).resolve().parents[2] / "policies" / "2026.12.1.json")
+    parser.add_argument("--policy", type=Path, default=Path(__file__).resolve().parent / "policies" / "2026.12.1.json")
     args = parser.parse_args(argv)
     try:
         run(args.input, args.db, args.policy)

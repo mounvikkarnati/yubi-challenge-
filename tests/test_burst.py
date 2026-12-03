@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("burst", ROOT / "benchmarks" / "burst.py")
+spec = importlib.util.spec_from_file_location("burst", ROOT / "tests" / "benchmarks" / "burst.py")
 burst = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(burst)
 sys.path.insert(0, str(ROOT / "src"))

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("generate_dataset", ROOT / "tools" / "generate_dataset.py")
+spec = importlib.util.spec_from_file_location("generate_dataset", ROOT / "tests" / "generate_dataset.py")
 generator = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(generator)
 

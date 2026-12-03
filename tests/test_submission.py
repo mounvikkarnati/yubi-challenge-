@@ -6,6 +6,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SubmissionFormatTests(unittest.TestCase):
+    def test_repository_root_matches_challenge_layout(self):
+        required = {"README.md", "SUBMISSION.md", "Dockerfile", "src", "tests"}
+        names = {path.name for path in ROOT.iterdir()}
+        self.assertTrue(required.issubset(names))
+        root_directories = {path.name for path in ROOT.iterdir() if path.is_dir() and not path.name.startswith(".")}
+        self.assertEqual(root_directories, {"src", "tests"})
+
     def test_report_follows_required_template_and_word_limit(self):
         report = (ROOT / "SUBMISSION.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(report.split()), 800)
@@ -23,6 +30,8 @@ class SubmissionFormatTests(unittest.TestCase):
             self.assertIn(heading, report)
         target = re.search(r"Target Commit Hash: ([0-9a-f]{40})", report)
         self.assertIsNotNone(target)
+        self.assertIn("Claude", report)
+        self.assertIn("Codex", report)
 
 
 if __name__ == "__main__":

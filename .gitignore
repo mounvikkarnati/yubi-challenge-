@@ -12,7 +12,4 @@ build/
 *.egg-info/
 
 # Generated synthetic datasets and local database
-data/train.jsonl
-data/dev.jsonl
-data/heldout.jsonl
-data/labels/
+tests/generated/

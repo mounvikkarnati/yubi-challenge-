@@ -11,7 +11,4 @@ __MACOSX
 tests
 benchmarks
 
-data/train.jsonl
-data/dev.jsonl
-data/heldout.jsonl
-data/labels
+tests/generated

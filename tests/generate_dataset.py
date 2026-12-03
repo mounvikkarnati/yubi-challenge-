@@ -8,7 +8,7 @@ import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_CLEAN, BASE_UNSAFE = [json.loads(line) for line in (ROOT / "data" / "sample_calls.jsonl").read_text().splitlines()]
+BASE_CLEAN, BASE_UNSAFE = [json.loads(line) for line in (ROOT / "src" / "voiceguard" / "sample_calls.jsonl").read_text().splitlines()]
 SCENARIOS = {
     "P01": ("Policy window check.", ["P01"]),
     "P02": ("Contact attempts exceeded the policy limit.", ["P02"]),
@@ -103,10 +103,10 @@ def write_dataset(path: Path, label_path: Path, count: int, seed: int, split: st
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--train-output", type=Path, default=ROOT / "data" / "train.jsonl")
-    parser.add_argument("--dev-output", type=Path, default=ROOT / "data" / "dev.jsonl")
-    parser.add_argument("--heldout-output", type=Path, default=ROOT / "data" / "heldout.jsonl")
-    parser.add_argument("--labels-dir", type=Path, default=ROOT / "data" / "labels")
+    parser.add_argument("--train-output", type=Path, default=ROOT / "tests" / "generated" / "train.jsonl")
+    parser.add_argument("--dev-output", type=Path, default=ROOT / "tests" / "generated" / "dev.jsonl")
+    parser.add_argument("--heldout-output", type=Path, default=ROOT / "tests" / "generated" / "heldout.jsonl")
+    parser.add_argument("--labels-dir", type=Path, default=ROOT / "tests" / "generated" / "labels")
     parser.add_argument("--train-count", type=int, default=1000)
     parser.add_argument("--dev-count", type=int, default=250)
     parser.add_argument("--heldout-count", type=int, default=250)
