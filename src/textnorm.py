@@ -28,8 +28,8 @@ def edit_distance(left: str, right: str, limit: int = 2) -> int:
 
 
 def fuzzy_phrase(text: str, phrase: str, max_distance: int = 1) -> bool:
-    words = normalize_text(text).split()
-    target = normalize_text(phrase).split()
+    words = re.findall(r"\w+", normalize_text(text), flags=re.UNICODE)
+    target = re.findall(r"\w+", normalize_text(phrase), flags=re.UNICODE)
     if not target or len(words) < len(target):
         return False
     for i in range(len(words) - len(target) + 1):

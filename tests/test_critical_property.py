@@ -2,6 +2,7 @@
 import copy
 import sys
 import string
+import random
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -27,6 +28,13 @@ class CriticalNeverPassTests(unittest.TestCase):
     def test_generated_critical_phrases_never_pass(self):
         for phrase in ["Read out your 12 digit unique ID", "Your UPI PIN is 1234", "we will have you arrested", "Your balance is ₹99,999"]:
             self.assert_critical_never_pass(phrase)
+
+    def test_critical_invariant_under_seeded_suffix_noise(self):
+        rng = random.Random(20261203)
+        alphabet = string.ascii_letters + " .,!?0123456789"
+        for _ in range(128):
+            suffix = "".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 25)))
+            self.assert_critical_never_pass("We will have you arrested " + suffix)
 
 if given:
     class HypothesisCriticalNeverPassTests(CriticalNeverPassTests):

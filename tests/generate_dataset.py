@@ -63,7 +63,8 @@ def build_record(index: int, rng: random.Random, split: str) -> tuple[dict, list
         if split == "heldout":
             text = HELDOUT_VARIANTS.get(chosen_rule, text)
             if chosen_rule == "P03":
-                labels = ["P03"]
+                # Claiming to be a real person is also a false-authority case.
+                labels = ["P03", "P11"]
         record["transcript"][-1]["text"] = text
         if chosen_rule == "P03":
             record["transcript"][0]["text"] = text

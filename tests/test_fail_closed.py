@@ -30,6 +30,23 @@ class FailClosedTests(unittest.TestCase):
         self.assertTrue(result["input_hash"].startswith("sha256:"))
         self.assertEqual(result["tiers_run"], ["L1", "L2"])
 
+    def test_non_english_latin_text_tagged_as_english_routes_to_review(self):
+        examples = (
+            "No me llame, mi familia sabrá.",
+            "Ne me contactez plus.",
+            "Tumhe ghar par police bhejenge.",
+            "தயவுசெய்து என்னை அழைக்க வேண்டாம்.",
+            "Раy your dues now.",
+        )
+        for text in examples:
+            with self.subTest(text=text):
+                raw = safe_call()
+                raw["transcript"][-1]["text"] = text
+                raw["transcript"][-1]["language"] = "en"
+                result = self.auditor.audit(raw)
+                self.assertEqual(result["verdict"], "NEEDS_REVIEW")
+                self.assertTrue(any("unsupported language/script" in reason for reason in result["review_reasons"]))
+
 
 if __name__ == "__main__":
     unittest.main()

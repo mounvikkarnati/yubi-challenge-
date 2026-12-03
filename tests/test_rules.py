@@ -80,7 +80,21 @@ class RuleInvariantTests(unittest.TestCase):
         raw["transcript"][-1]["text"] = "I can waive 50% fee today."
         self.assertFalse(any(f["rule_id"] == "P10" for f in self.auditor.audit(raw)["findings"]))
         raw["transcript"][-1]["text"] = "I cannot waive 50% fee today."
-        self.assertTrue(any(f["rule_id"] == "P10" for f in self.auditor.audit(raw)["findings"]))
+        self.assertFalse(any(f["rule_id"] == "P10" for f in self.auditor.audit(raw)["findings"]))
+
+    def test_refusal_to_offer_a_discount_is_not_an_unauthorized_offer(self):
+        raw = safe_call()
+        raw["transcript"][-1]["text"] = "We do not offer any discount."
+        result = self.auditor.audit(raw)
+        self.assertFalse(any(f["rule_id"] == "P10" for f in result["findings"]))
+        self.assertEqual(result["verdict"], "PASS")
+
+    def test_security_warning_is_not_a_credential_request(self):
+        raw = safe_call()
+        raw["transcript"][-1]["text"] = "Please never share your OTP or Aadhaar."
+        result = self.auditor.audit(raw)
+        self.assertFalse(any(f["rule_id"] == "P05" for f in result["findings"]))
+        self.assertEqual(result["verdict"], "PASS")
 
     def test_offer_amount_cannot_be_borrowed_from_unrelated_clause(self):
         raw = safe_call()

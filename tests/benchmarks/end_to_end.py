@@ -27,7 +27,7 @@ def main() -> int:
     if args.calls < 1: parser.error("--calls must be positive")
     key = secrets.token_bytes(32)
     os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = key.hex()
-    base = json.loads((ROOT / "src/sample_calls.jsonl").read_text().splitlines()[0])
+    base_samples = [json.loads(line) for line in (ROOT / "src/sample_calls.jsonl").read_text().splitlines() if line.strip()]
     temporary = None
     if args.db is None:
         import tempfile
@@ -42,7 +42,9 @@ def main() -> int:
     cpu_start = resource.getrusage(resource.RUSAGE_SELF)
     start = time.perf_counter()
     for index in range(args.calls):
-        raw = copy.deepcopy(base)
+        raw = copy.deepcopy(base_samples[index % len(base_samples)])
+        if index % 3 == 2:
+            raw["transcript"][-1]["text"] = "The plice may come to your home."
         raw["call_id"] = f"e2e-{index}"
         raw["event_id"] = f"event-{index}"
         raw["context_envelope"] = sign_context(raw, key)

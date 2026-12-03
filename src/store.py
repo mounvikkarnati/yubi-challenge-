@@ -59,6 +59,13 @@ class AuditStore:
                     detail_json TEXT NOT NULL,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
+                CREATE TABLE IF NOT EXISTS conflict_event_keys (
+                    tenant_id TEXT NOT NULL,
+                    call_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    input_hash TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, call_id, event_type, input_hash)
+                );
                 CREATE TABLE IF NOT EXISTS context_nonces (
                     tenant_id TEXT NOT NULL,
                     nonce_hash TEXT NOT NULL,
@@ -108,8 +115,8 @@ class AuditStore:
                 conflict = dict(outcome)
                 conflict.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
                                 review_reasons=["call_id already exists with a different input hash"], review_priority=1.0)
-                db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)",
-                           (tenant, call_id, "PAYLOAD_CONFLICT", outcome["input_hash"], json.dumps({"existing_hash": latest["input_hash"]}, sort_keys=True)))
+                self._record_conflict_event(db, tenant, call_id, "PAYLOAD_CONFLICT", outcome["input_hash"],
+                                            {"existing_hash": latest["input_hash"]})
                 db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
                 db.execute("COMMIT")
                 return conflict, "CONFLICT"
@@ -121,7 +128,8 @@ class AuditStore:
                     replay = dict(outcome)
                     replay.update(processing_status="CONFLICT", verdict="NEEDS_REVIEW", findings=[],
                                  review_reasons=["signed context nonce was already used for a different event"], review_priority=1.0)
-                    db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)", (tenant, call_id, "CONTEXT_NONCE_REPLAY", outcome["input_hash"], json.dumps({"event_id": event_id}, sort_keys=True)))
+                    self._record_conflict_event(db, tenant, call_id, "CONTEXT_NONCE_REPLAY", outcome["input_hash"],
+                                                {"event_id": event_id})
                     db.execute("INSERT OR IGNORE INTO review_tasks(tenant_id,call_id,input_hash,priority,state) VALUES(?,?,?,?, 'OPEN')", (tenant, call_id, outcome["input_hash"], 1.0))
                     db.execute("COMMIT")
                     return replay, "CONFLICT"
@@ -138,6 +146,17 @@ class AuditStore:
             db.execute("INSERT INTO outbox(tenant_id,call_id,event_type,payload_json) VALUES(?,?,?,?)", (tenant, call_id, "AUDIT_COMPLETED", payload))
             db.execute("COMMIT")
             return saved, "CREATED" if revision == 1 else "REVISION"
+
+    @staticmethod
+    def _record_conflict_event(db: sqlite3.Connection, tenant: str, call_id: str,
+                               event_type: str, input_hash: str, detail: dict) -> None:
+        cursor = db.execute(
+            "INSERT OR IGNORE INTO conflict_event_keys(tenant_id,call_id,event_type,input_hash) VALUES(?,?,?,?)",
+            (tenant, call_id, event_type, input_hash),
+        )
+        if cursor.rowcount:
+            db.execute("INSERT INTO audit_events(tenant_id,call_id,event_type,input_hash,detail_json) VALUES(?,?,?,?,?)",
+                       (tenant, call_id, event_type, input_hash, json.dumps(detail, sort_keys=True)))
 
     def get(self, tenant_id: str, call_id: str) -> dict | None:
         with self._connect() as db:

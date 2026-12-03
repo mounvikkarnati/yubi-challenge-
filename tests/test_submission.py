@@ -36,6 +36,7 @@ class SubmissionFormatTests(unittest.TestCase):
         self.assertIsNotNone(target)
         self.assertIn("Claude", report)
         self.assertIn("Codex", report)
+        self.assertIn("GitHub Repository Link: https://github.com/mounvikkarnati/yubi-problem-4", report)
 
 
 if __name__ == "__main__":

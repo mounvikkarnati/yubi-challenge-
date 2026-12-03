@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import copy
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
+import secrets
 import statistics
 import sys
 import time
@@ -13,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from engine import Auditor
 from policy import load_policy
+from trust import sign_context
 
 
 def percentile(values: list[float], pct: float) -> float:
@@ -28,6 +32,9 @@ def _run_one(auditor: Auditor, record: dict, submitted_at: float) -> tuple[dict,
 
 
 def run_rate(auditor: Auditor, records: list[dict], calls: int, arrival_rate: float, workers: int) -> dict:
+    key = secrets.token_bytes(32)
+    previous_key = os.environ.get("VOICEGUARD_CONTEXT_HMAC_KEY")
+    os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = key.hex()
     submitted_at = time.perf_counter()
     futures = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -36,9 +43,16 @@ def run_rate(auditor: Auditor, records: list[dict], calls: int, arrival_rate: fl
             delay = deadline - time.perf_counter()
             if delay > 0:
                 time.sleep(delay)
-            record = records[index % len(records)]
+            record = copy.deepcopy(records[index % len(records)])
+            record["call_id"] = f"burst-{int(arrival_rate)}-{index}"
+            record["event_id"] = f"evt-burst-{int(arrival_rate)}-{index}"
+            record["context_envelope"] = sign_context(record, key)
             futures.append(pool.submit(_run_one, auditor, record, time.perf_counter()))
         outcomes = [future.result() for future in futures]
+    if previous_key is None:
+        os.environ.pop("VOICEGUARD_CONTEXT_HMAC_KEY", None)
+    else:
+        os.environ["VOICEGUARD_CONTEXT_HMAC_KEY"] = previous_key
     elapsed = time.perf_counter() - submitted_at
     queue_ms = [queue * 1000 for _, queue, _ in outcomes]
     latency_ms = [latency * 1000 for _, _, latency in outcomes]
@@ -70,7 +84,7 @@ def main() -> int:
         parser.error("input dataset is empty")
     auditor = Auditor(load_policy(ROOT / "src" / "policies" / "2026.12.1.json"))
     reports = [run_rate(auditor, records, args.calls, rate, args.workers) for rate in args.rates]
-    print(json.dumps({"scope": "scheduled concurrent in-process L1; excludes SQLite and network I/O",
+    print(json.dumps({"scope": "scheduled concurrent validation, HMAC, L1/L2; excludes SQLite and network I/O",
                       "machine": __import__("platform").platform(), "python": sys.version.split()[0],
                       "dataset": str(args.input), "dataset_rows": len(records), "results": reports}, sort_keys=True))
     return 0

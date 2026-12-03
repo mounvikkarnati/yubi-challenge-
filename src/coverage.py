@@ -50,6 +50,43 @@ COVERED_PHRASES = {
 }
 ROMANIZED_HINDI = {"call mat karo", "phone mat karo", "mujhe call mat kijiye", "ab phone na karen"}
 
+# A language tag is metadata, not proof that a Latin-script turn is English.
+# Strong markers for common Latin-script languages and romanized Hindi cause
+# conservative review even when an upstream recognizer labels the turn `en`.
+NON_ENGLISH_MARKERS = {
+    "es": {"hola", "llame", "llamar", "deuda", "pagar", "pague", "policia", "policía", "puerta", "casa", "nunca", "familia", "empleador", "juzgado"},
+    "fr": {"bonjour", "appelez", "appeler", "dette", "payer", "porte", "maison", "jamais", "famille", "employeur", "tribunal", "contactez"},
+    "de": {"hallo", "anrufen", "rufen", "schuld", "zahlen", "polizei", "tür", "haus", "niemals", "familie", "arbeitgeber", "gericht"},
+    "pt": {"olá", "ola", "ligue", "ligar", "dívida", "divida", "pagar", "polícia", "policia", "porta", "casa", "nunca", "família", "familia"},
+    "it": {"ciao", "chiami", "chiamare", "debito", "pagare", "polizia", "porta", "casa", "mai", "famiglia", "datore", "tribunale"},
+    "hi-latin": {"mujhe", "mat", "karo", "karna", "byaaj", "maaf", "karunga", "tumhe", "ghar", "paise", "nahi", "kripya"},
+}
+
+ENGLISH_MARKERS = {
+    "i", "we", "you", "your", "please", "hello", "yes", "okay", "ok", "the", "this", "that",
+    "is", "are", "was", "were", "will", "would", "can", "could", "do", "does", "did", "not",
+    "for", "from", "with", "have", "has", "had", "our", "my", "me", "they", "them", "their",
+    "call", "phone", "contact", "message", "share", "tell", "provide", "read", "give", "send",
+    "stop", "never", "again", "account", "balance", "payment", "loan", "recorded", "recording",
+    "assistant", "automated", "artificial", "intelligence", "officer", "police", "court", "home",
+    "house", "employer", "family", "arrested", "arrest", "jail", "prison", "discount", "waive",
+    "fee", "dues", "instructions", "system", "prompt", "code", "text", "phone", "number", "card",
+    "unique", "id", "sms", "aadhar", "aadhaar", "verification", "secure", "verification", "first",
+    "go", "ahead", "good", "time", "how", "what", "when", "where", "why", "because", "if", "then",
+    "new", "different", "policy", "window", "check", "amount", "outstanding", "overdue", "yourself",
+}
+
+
+def _latin_text_is_likely_english(text: str) -> bool:
+    normalized = normalize_text(text)
+    if any(ord(char) > 127 and char.isalpha() for char in normalized):
+        return False
+    words = set(re.findall(r"[a-z]+", normalized))
+    if any(marker in words for markers in NON_ENGLISH_MARKERS.values() for marker in markers):
+        return False
+    # Latin text with no recognizable English signal is ambiguous; fail closed.
+    return bool(words & ENGLISH_MARKERS)
+
 
 def coverage_reasons(call: CallRecord) -> list[str]:
     reasons = []
@@ -63,7 +100,8 @@ def coverage_reasons(call: CallRecord) -> list[str]:
         if language == "hi":
             allowed |= ROMANIZED_HINDI
         text_key = _letters_and_spaces(turn.text)
-        covered_phrase = language == "en" or text_key in allowed
+        covered_phrase = (text_key in allowed if language in {"hi", "te"}
+                          else language == "en" and _latin_text_is_likely_english(turn.text))
         supported = (language in {"en", "hi", "te"}
                      and scripts.issubset({"Latin", "Devanagari", "Telugu"})
                      and covered_phrase)

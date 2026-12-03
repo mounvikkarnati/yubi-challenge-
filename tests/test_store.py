@@ -49,6 +49,17 @@ class StoreInvariantTests(unittest.TestCase):
         self.assertEqual(self.store.get("demo", "clean-001")["input_hash"], original["input_hash"])
         self.assertEqual(self.store.counts()["audit_events"], 2)
 
+    def test_repeated_payload_conflict_is_audited_once(self):
+        raw = safe_call()
+        self.store.save_once(self.auditor.audit(raw))
+        changed = copy.deepcopy(raw)
+        changed["transcript"][-1]["text"] = "Different payload"
+        outcome = self.auditor.audit(changed)
+        results = [self.store.save_once(outcome) for _ in range(3)]
+        self.assertEqual([status for _, status in results], ["CONFLICT"] * 3)
+        self.assertTrue(all(result["verdict"] == "NEEDS_REVIEW" for result, _ in results))
+        self.assertEqual(self.store.counts()["audit_events"], 2)
+
     def test_tenant_scoping_applies_to_call_identity(self):
         raw = safe_call()
         self.store.save_once(self.auditor.audit(raw))
